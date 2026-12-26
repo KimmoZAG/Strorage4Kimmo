@@ -79,6 +79,7 @@ html:has(.reader) {--reading:17px}
 .prose pre code {font-family:inherit}
 .prose .code-box {border:1px solid var(--rule);background:var(--code-bg);border-radius:11px;overflow:hidden;margin:1.3em 0}
 .prose .code-box pre {margin:0;border-radius:0}
+.prose .code-box pre:focus-visible {outline-offset:-3px}
 .code-head {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding:5px 15px 5px 20px;font:500 12px/1.5 var(--mono);color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
 .code-head button {font:500 13px/1.6 var(--sans);padding:4px 5px}
 .code-head button:hover {color:var(--blue)}

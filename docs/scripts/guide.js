@@ -221,6 +221,10 @@
       row.className = 'code-head';
       const lang = pre.closest('[class*="language-"]')?.className.match(/language-(\S+)/)?.[1];
       row.textContent = lang && lang !== 'text' ? lang : '示意';
+      // Make horizontally overflowing examples reachable without a pointer.
+      pre.tabIndex = 0;
+      pre.setAttribute('role', 'region');
+      pre.setAttribute('aria-label', row.textContent + '代码块，使用方向键横向滚动');
       const copy = document.createElement('button');
       copy.type = 'button';
       copy.textContent = '复制';
@@ -336,7 +340,7 @@
   let generation = 0;
   async function render() {
     const turn = ++generation;
-    const term = normalize(query.value);
+    const term = normalize(query.value).replace(/\braid(?=\d)/g, 'raid ');
     const words = [...new Set(term.split(' ').filter(Boolean))];
     results.replaceChildren();
     selected = 0;
@@ -354,7 +358,7 @@
       const intro = level === 1 && p.includes(term);
       let score = (t === term ? 250 : t.includes(term) ? 70 : 0) + (level === 1 ? 12 : 0);
       if (intro) score += 74;
-      if (body.includes(term)) score += words.length > 1 ? 29 : 5;
+      if (body.includes(term)) score += words.length > 1 ? 64 : 5;
       if (entry.location.startsWith('reading/#')) score -= 22;
       if (entry.location.endsWith('#sources')) score -= 10;
       let found = true;

@@ -149,6 +149,8 @@ kbd {border-radius:4px;line-height:1.35;padding:1px 5px;border:1px solid var(--r
 .cat-top .eyebrow,.notfound .eyebrow {margin-bottom:15px}
 .cat-top p,.notfound p {font-size:18px;color:var(--body);line-height:1.9;max-width:630px;margin-top:15px}
 .cat-top .btn,.notfound .btn {margin-top:22px;height:45px}
+.cat-actions {display:flex;column-gap:12px;flex-wrap:wrap}
+@media(max-width:500px){.cat-actions .btn{font-size:14px;padding-inline:13px;gap:8px}}
 .cat-top img {margin-right:38px;max-width:28%}
 .notfound {min-height:60vh;padding-top:14vh}
 .filters {gap:7px;flex-wrap:wrap}

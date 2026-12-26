@@ -4,7 +4,12 @@
     <div>
       {% if part %}<div class="eyebrow"><span></span>{{ "Part " ~ ui.number(part) if part < 4 else "Storage Labs" }}</div>{% endif %}
       {{ page.content }}
-      {% if part %}<a class="btn primary" href="{{ group.children[1].url | url }}" data-continue="{{ group.children[0].url }}"><span>{{ "开始阅读" if part < 4 else "开始实验" }}</span>{{ ui.icon("arrow-right") }}</a>{% endif %}
+      {% if part %}
+      <div class="cat-actions">
+        <a class="btn primary" href="{{ group.children[1].url | url }}" data-continue="{{ group.children[0].url }}"><span>{{ "开始阅读" if part < 4 else "开始实验" }}</span>{{ ui.icon("arrow-right") }}</a>
+        {% if part == 4 %}<a class="btn secondary" href="{{ 'examples/storage-labs.ipynb' | url }}" download="storage-labs.ipynb">{{ ui.icon("download") }}下载 Notebook</a>{% endif %}
+      </div>
+      {% endif %}
     </div>
     {% if part and part < 4 %}<img src="{{ ('images/' ~ ['linux','hardware','architecture'][part-1] ~ '.webp') | url }}" alt="" width="220" height="220">{% endif %}
   </div>
