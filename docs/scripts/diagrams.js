@@ -1,0 +1,127 @@
+/* Enhance the static diagrams. No network or diagram renderer is required. */
+(() => {
+  'use strict';
+  const diagrams = [...document.querySelectorAll('.diagram')];
+  const finders = new Map();
+
+  function enhanceMessages(seq) {
+    const messages = [...seq.querySelectorAll('.message')];
+    const notes = seq.querySelector('.seq-note');
+    const back = notes.querySelector('[data-back]');
+    const next = notes.querySelector('[data-next]');
+    const position = notes.querySelector('.seq-pos');
+    const actor = notes.querySelector('[role=status] b');
+    const detail = notes.querySelector('[role=status] span');
+    const buttons = [];
+    let current = 0;
+    function show(index) {
+      current = index;
+      buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
+      const msg = messages[index];
+      position.textContent = '第 ' + (current + 1) + ' / ' + messages.length + ' 步';
+      actor.textContent = msg.querySelector('.actors').textContent;
+      detail.textContent = msg.querySelector('.explain').textContent;
+      // Keep keyboard focus on the navigation button at both ends of the sequence.
+      back.setAttribute('aria-disabled', String(index === 0));
+      next.setAttribute('aria-disabled', String(index === messages.length - 1));
+    }
+    messages.forEach((msg, i) => {
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'select-message';
+      select.setAttribute('aria-label', '第 ' + (i + 1) + ' 步，' + msg.querySelector('.actors').textContent +
+        '，' + msg.querySelector('.msg-label').lastChild.textContent);
+      select.addEventListener('click', () => show(i));
+      msg.append(select);
+      buttons.push(select);
+    });
+    next.onclick = () => {if (current + 1 < messages.length) show(current + 1)};
+    back.onclick = () => {if (current) show(current - 1)};
+    show(0);
+    notes.hidden = false;
+  }
+
+  function zoom(fig, toggle) {
+    const opened = fig.closest('dialog');
+    if (opened) {opened.close(); return}
+    const dialog = document.createElement('dialog');
+    dialog.className = 'diagram-dialog';
+    dialog.setAttribute('aria-label', fig.querySelector('.map-name').textContent + ' 图解');
+    const placeholder = document.createElement('div');
+    placeholder.style.height = fig.offsetHeight + 'px';
+    placeholder.className = 'map-placeholder';
+    fig.replaceWith(placeholder);
+    dialog.append(fig);
+    document.body.append(dialog);
+    toggle.lastChild.textContent = '关闭';
+    toggle.removeAttribute('aria-haspopup');
+    dialog.addEventListener('close', () => {
+      placeholder.replaceWith(fig);
+      toggle.lastChild.textContent = '放大';
+      toggle.setAttribute('aria-haspopup', 'dialog');
+      dialog.remove();
+      toggle.focus({preventScroll:true});
+      if (toggle.getBoundingClientRect().top < 0) fig.scrollIntoView({block:'start'});
+      window.dispatchEvent(new Event('resize'));
+    }, {once:true});
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) {
+        const r = dialog.getBoundingClientRect();
+        if (event.clientX < r.left || event.clientX > r.right ||
+            event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+      }
+    });
+    dialog.showModal();
+    toggle.focus({preventScroll:true});
+  }
+
+  for (const fig of diagrams) {
+    const bar = fig.querySelector('.map-tabs');
+    const tabs = [...bar.querySelectorAll('button')];
+    const panels = [...fig.querySelectorAll('.map-panel')];
+    const expand = fig.querySelector('.map-expand');
+    const select = (n, fromUser = false) => {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === n));
+        tab.tabIndex = i === n ? 0 : -1;
+        panels[i].hidden = i !== n;
+      });
+      if (fromUser) {
+        // Give the current tab a stable, shareable URL without creating history on every step.
+        const hash = n === 0 ? fig.id : panels[n].id;
+        try {history.replaceState(history.state, '', '#' + hash)} catch {}
+        window.dispatchEvent(new Event('resize'));
+      }
+    };
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', fig.querySelector('.map-name').textContent + ' 视图');
+    tabs.forEach((tab, i) => {
+      tab.setAttribute('role', 'tab');
+      tab.onclick = () => select(i, true);
+      tab.onkeydown = event => {
+        const target = {ArrowRight:(i+1)%tabs.length, ArrowLeft:(i+tabs.length-1)%tabs.length,
+                        Home:0, End:tabs.length-1}[event.key];
+        if (!Number.isInteger(target)) return;
+        event.preventDefault();
+        tabs[target].focus();
+        select(target, true);
+      };
+      panels[i].setAttribute('role', 'tabpanel');
+      panels[i].setAttribute('aria-labelledby', tab.id);
+      panels[i].tabIndex = 0;
+      finders.set('#' + panels[i].id, () => {select(i); return fig});
+    });
+    finders.set('#' + fig.id, () => {select(0); return fig});
+    fig.querySelectorAll('.seq').forEach(enhanceMessages);
+    expand.onclick = () => zoom(fig, expand);
+    fig.classList.add('enhanced');
+    bar.hidden = expand.hidden = false;
+    select(0);
+  }
+  function reveal() {
+    const resolve = finders.get(location.hash);
+    if (resolve) resolve().scrollIntoView({block:'start'});
+  }
+  window.addEventListener('hashchange', reveal);
+  window.addEventListener('load', reveal);
+})();

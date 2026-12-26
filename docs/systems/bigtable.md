@@ -1,13 +1,106 @@
 ---
-title: "Bigtable 为什么把行键设计交给你？"
-description: "从一次区间扫描理解 Tablet、Region、列族和写入路径，再修复递增时间戳引起的热点。"
+title: "Bigtable 和 HBase 为什么让你设计行键？"
+description: "从根位置追到一次行查询，比较 Bigtable 与 HBase 的日志、恢复、快照边界与行键热点。"
 kind: lesson
 part: 3
 number: 10
-minutes: 7
+minutes: 15
+diagrams:
+  - id: bigtable
+    peer: hbase
+    name: Bigtable
+    topic: 2006 年论文中的定位层级与服务路径
+    compare:
+      problem: "在海量有序行中快速定位单行和连续范围。"
+      choice: "按行键范围分 Tablet，日志和 SSTable 交给 GFS 保存。"
+      lookup: "缓存元数据定位结果，直连 Tablet 服务器合并内存表与有序文件。"
+      commit: "原论文中更新提交到日志并进入内存表，无需等待生成 SSTable。"
+      cost: "键顺序决定热点，共享日志提高写效率却增加恢复整理工作。"
+    nodes:
+      - [L0, meta, Chubby, 根位置与协调]
+      - [R0, app, Bigtable 客户端, 缓存位置]
+      - [L1, meta, 元数据表, 根与其他元数据片]
+      - [R1, service, Tablet 服务端, 有序行段与内存表]
+      - [L2, meta, Master, 分配与负载均衡]
+      - [R2, disk, GFS, 提交日志和有序表]
+    edges:
+      - [L0, R0, ctl, 入口]
+      - [L0, L1, ctl, 根位置指向]
+      - [L1, R1, ctl, 定位]
+      - [R0, R1, data, 直达读写]
+      - [R1, R2, data, 日志与文件]
+      - [L2, L1, ctl, 管理范围分配]
+    overview: 客户端从 Chubby 得到根 Tablet 的入口，再沿元数据表定位用户 Tablet。Master 负责分配，数据读写直接到服务该 Tablet 的服务器。下层 GFS 保存日志和 SSTable 文件。
+    read:
+      title: 位置缓存为空，第一次查设备 R042
+      actors: [客户端, Chubby, 元数据表, 目标服务]
+      steps:
+        - [0, 1, ctl, 取得根位置, 从命名服务中的文件得到根 Tablet 的位置。根 Tablet 是元数据表中一个特殊且不再拆分的片。]
+        - [0, 2, ctl, 在根中查下一级, 根记录其他元数据 Tablet 的位置。图里把这两层放在同一列，它们可以由不同服务器服务。]
+        - [0, 2, ctl, 查用户区间归属, 在相应的元数据 Tablet 中找到覆盖目标行键的用户 Tablet 服务位置。客户端可以缓存这些位置。]
+        - [0, 3, data, 直连目标服务器, 给出行范围、所需列和版本限制。热点数据未必需要再次经历前面的定位步骤。]
+        - [3, 3, data, 合并内存表与有序文件, 按相同的排序规则遍历内存表与 SSTable 中的候选项，合并版本和删除信息，必要时从 GFS 取块。]
+        - [3, 0, ok, 交回行结果, 若范围跨越多个 Tablet，客户端继续定位下一段。过期位置需要重新查询。]
+    write:
+      title: 写一行传感器数据，先记日志再整理
+      actors: [客户端, 目标服务, GFS 日志, 有序表]
+      steps:
+        - [0, 1, data, 提交一行内的修改, 此处已缓存有效位置。服务端检查请求格式与授权，可将同一行多个单元格作为整体修改。]
+        - [1, 2, data, 追加共享提交日志, 同一台 Tablet 服务器上的多个 Tablet 可以共用日志，把许多小修改合并提交。]
+        - [2, 1, ok, 日志提交完成, 崩溃恢复现在可以依据提交日志找回尚未变成 SSTable 的更新。]
+        - [1, 1, data, 插入有序内存表, 新数据进入 memtable。这样查询需要同时考虑内存与此前生成的不可变文件。]
+        - [1, 0, ok, 回应写入, 无需为每个传感器读数都重新生成一个大文件。]
+        - [1, 3, data, 刷成新的 SSTable, 内存表达到条件后冻结，后台写成 GFS 中的有序表文件。进一步合并可以减少后续读取要访问的文件。]
+  - id: hbase
+    peer: bigtable
+    name: Apache HBase
+    topic: RegionServer 处理请求，HDFS 保存日志和文件
+    compare:
+      problem: "在 HDFS 上提供低延迟的行级读写。"
+      choice: "RegionServer 服务行范围，列族分别维护内存表和文件。"
+      lookup: "按元数据表定位 Region，结合内存、块缓存和 HFile 返回可见值。"
+      commit: "普通同步 WAL 路径满足日志同步并完成行更新的可见性处理。"
+      cost: "跨行扫描没有天然全表快照，过多列族和文件增加合并成本。"
+    nodes:
+      - [L0, app, HBase 客户端, 缓存区间位置]
+      - [R0, meta, "hbase:meta", 行键范围到位置]
+      - [L1, service, RegionServer, 处理行操作]
+      - [R1, meta, HMaster, 分配与故障接管]
+      - [C2, service, Region 内的写入, 示例只画一个列族]
+      - [L3, log, WAL, 日志存到 HDFS]
+      - [R3, ram, MemStore, 刷成 HFile]
+    edges:
+      - [L0, R0, ctl, 查表]
+      - [L0, L1, data, 直连区域服务器]
+      - [R1, R0, ctl, 发布服务位置]
+      - [R1, L1, ctl, 分配]
+      - [L1, C2, data, 处理 Put]
+      - [C2, L3, data, 追加日志]
+      - [C2, R3, data, 更新内存]
+    overview: 一个 Region 覆盖一段连续行键，内部每个列族有自己的 Store。RegionServer 的 WAL 保护还没刷成 HFile 的写入。HMaster 负责分配与恢复，普通 Get 不经过它转发。
+    read:
+      title: 在指定列族里取设备的一行
+      actors: [客户端, 元数据表, 区域服务, HDFS]
+      steps:
+        - [0, 1, ctl, 找到 Region 位置, 假定已经通过集群入口找到元数据表。查询 hbase:meta，缓存覆盖目标行键的 Region 对应的 RegionServer。]
+        - [0, 2, data, 发送指定列族的 Get, 客户端直连服务端。本例使用主 Region 上的正常强一致读取。]
+        - [2, 2, ctl, 固定读点并选择 Store, 按列族找到相应 Store，确定本次允许看见的更新范围。读取已完成的修改，避免看到只写了一半的同一行。]
+        - [2, 2, data, 检查内存和块缓存, 结合 MemStore 以及 HFile 的索引、过滤信息和可用缓存，缩小真正需要读取的范围。]
+        - [2, 3, data, 补读候选文件块, 假设需要的数据块没有命中缓存，RegionServer 从 HDFS 读取相应 HFile 的部分内容。]
+        - [2, 0, ok, 合并版本后返回, 按时间戳、删除标记、请求版本数等规则返回结果。普通跨行 Scan 并不因此获得整表同一时刻的快照。]
+    write:
+      title: 使用同步 WAL 的一次普通 Put
+      actors: [客户端, 区域服务, WAL, HFile]
+      steps:
+        - [0, 1, data, 更新一行中的两列, 以普通的同步日志写为例。区域服务器需要协调同一行上的修改，确保读者不会看到半笔行更新。]
+        - [1, 2, data, 追加 WAL 编辑记录, 日志常由多个 Region 共享，底层使用 HDFS 等持久存储。这里不考虑跳过日志的特殊写入。]
+        - [1, 1, data, 更新列族内存表, MemStore 接收本次变更。已进入内存与已对正常读者可见是两回事，具体批处理顺序取决于实现。]
+        - [2, 1, ok, 满足同步要求, 日志同步完成后，崩溃时可以恢复仍未刷成 HFile 的这笔更新。]
+        - [1, 0, ok, 完成可见性处理并确认, 读点可以越过已完成的一批更新。若响应丢失，要按实际操作是否幂等决定重试方式。]
+        - [1, 3, data, 后台刷写与合并, 冻结的内存内容写成 HFile，后台合并逐步控制文件数量。它们会占用线上读写也需要的带宽。]
 ---
 
-# Bigtable 为什么把行键设计交给你？
+# Bigtable 和 HBase 为什么让你设计行键？
 
 你在收集一百万台设备的传感器读数。最常见的查询是“给定一台设备，取最近 24 小时的数据”。有人建议把时间戳放在行键最前面，因为所有查询都有时间条件。这个选择可能让最新写入集中在一台服务器上，也可能让单设备查询扫描大量无关记录。
 
@@ -22,6 +115,20 @@ minutes: 7
 行键按字节序排列，相邻键可以被一起扫描。列族是相关列的集合，也是配置存储与访问策略的重要边界。列限定符可以在族内扩展。时间戳让同一单元格可以保留多个版本，具体保留策略由系统配置决定。不同的行无需填满所有列。
 
 HBase 借鉴了这类模型。它提供行键、列族、版本与有序扫描，在实现上结合 HDFS、RegionServer 等组件。不要把这种“宽列”模型与 [Parquet 的列式文件](parquet.md)混为一谈。前者强调有序键访问与在线修改，后者按列块组织分析文件中的字节。
+
+## Bigtable 架构图与读写流程 { #bigtable-path }
+
+对设备 R042 做一天的查询，如果一天有 1440 条记录，逐条向远端数据库请求就要处理多达 1440 个结果往返。若这些记录按键相邻，一次范围扫描就能顺着读，结果可以分批返回。代价是写者必须事先决定谁与谁相邻。
+
+以下以 2006 年论文为准。Tablet 是一段相邻行键，Chubby 提供协调和根位置入口，Master 负责分配 Tablet。客户端查到具体服务位置后，后续读取可以绕过 Master。图里“有序表”指保存大量排好序的键值对的 SSTable。
+
+<div data-diagram="bigtable"></div>
+
+### 为什么每台服务器共用一份提交日志 { #log-recovery }
+
+假设一台机器服务 100 个 Tablet。若每个 Tablet 各写一条稀疏的日志流，底层可能要在许多文件间切换，单个文件也难凑够一批修改。原论文把同台服务器的更新放进同一份提交日志，合并小写，减少常态下的寻道与同步开销。
+
+现在让这台机器突然失效。它的 Tablet 会被分给多台新服务器，每台只需要其中一部分。假设十台接管者各自都完整扫一遍 20 GiB 日志，合计就要读 200 GiB。原设计在恢复时按表、行等字段对日志重排，让接管者按需要读取相应部分。**正常运行时省下的协调成本，部分转移成了故障时的整理成本。** 这里的服务器数和数据量是便于估算的假设。
 
 ## 三种行键，三种访问成本 { #keys }
 
@@ -41,21 +148,32 @@ Bigtable 把连续行键范围切成 Tablet。HBase 中对应的管理单位叫 
 
 假设 A 到 M 的设备归服务器 1，N 到 Z 归服务器 2。设备 `R042` 的日数据位于第二段。客户端先通过元数据定位相应范围的服务节点，并缓存定位结果，后续读写可直达。若范围分裂或迁移使缓存失效，客户端需要更新位置信息。主控服务负责协调和分配，不需要中转每条样本。
 
-## 跟踪一次 HBase 写入 { #write }
+## HBase 架构图与读写流程 { #hbase-path }
 
-<figure class="flow">
-  <ol>
-    <li><strong>客户端</strong><span>定位 Region</span></li>
-    <li><strong>RegionServer</strong><span>日志与内存表</span></li>
-    <li><strong>刷写</strong><span>HFile</span></li>
-    <li><strong>合并</strong><span>整理有序文件</span></li>
-  </ol>
-  <figcaption>典型有日志保护的 HBase 路径，省略批处理和复制细节。</figcaption>
-</figure>
+把同一份传感器数据落到 HBase，常规请求仍然以行键为入口。一个 Region 负责连续行范围，其中每个列族对应一个 Store，包含内存中的 MemStore 和落盘的 StoreFile，文件通常采用 HFile 格式。HBase 把这些有序文件和用于恢复的日志交给 HDFS 保存。
+
+<div data-diagram="hbase"></div>
+
+将 `metrics:temperature` 和 `metrics:pressure` 放在同一列族，它们可以共享一组存储结构。如果 `raw:payload` 包含很大的原始波形，且查询很少使用，就可以单放一族，日常只查 metrics 时减少对大字段的访问。列族多了，每个 Region 也需要管理更多内存表、文件与合并任务。按一起访问和一起保留的数据分组，比为每个字段单独建立一个族更合适。
+
+## 跟踪一次 HBase 写入 { #write }
 
 在常见持久化设置下，更新获得 WAL 的恢复保护并进入内存中的 MemStore。达到条件后，内存内容会落为不可变有序文件，后台合并减少重叠并按策略清理历史版本。读者可能要综合内存表、块缓存和多个文件中的记录。这与[前面介绍的 LSM](engines.md)有相似的成本结构。
 
 一个 RegionServer 失效时，其他节点要接管相应范围并恢复尚未刷成 HFile 的已记录更新。HDFS 保护底层文件的块副本，HBase 负责上层行、版本与服务位置。两个层次的恢复协议不能相互替代。
+
+### 单行原子性为什么不够做全量训练快照 { #scan-visibility }
+
+假设两行分别是 A、B 的今日样本数，最初都是 0。一次扫描先读到 A 为 0，随后生产者按顺序把 A 写成 1，再把 B 写成 1。扫描最后才读到 B 为 1，拼出的结果就是 `(0, 1)`。数据库真实经历的全表状态却依次是 `(0, 0)`、`(1, 0)`、`(1, 1)`。
+
+单次完整的行读取都可能是合法的。问题出在两行没有共同的读取时刻。普通 HBase Scan 不提供整表快照隔离。训练要求可复现时，可以先把一致的输入边界确定下来，例如根据已封存的批次构建不可变的导出文件并[发布清单](objects.md)。不能仅仅给每次扫描打上相同的日期标签，就认为两次输入完全一致。
+
+| 做决策时要问 | Bigtable 原论文 | HBase 典型实现 |
+| --- | --- | --- |
+| 写入请求去哪里 | 客户端找到 Tablet 服务器 | 客户端从元数据获得 RegionServer 位置 |
+| 日志和有序文件由谁保管 | GFS，持有提交日志和 SSTable | HDFS，持有 WAL 和 HFile |
+| 服务节点掉线后要恢复什么 | 重分配 Tablet，依据文件和日志恢复修改 | 重新分配 Region，恢复未刷出的日志编辑 |
+| 分裂能否打散单个行键 | 一行仍属于同一 Tablet | 一行仍属于同一 Region |
 
 ## 用两条查询检验方案 { #test }
 
@@ -68,5 +186,7 @@ Bigtable 把连续行键范围切成 Tablet。HBase 中对应的管理单位叫 
 
 ## 参考资料 { #sources }
 
+- [Bigtable 论文全文](https://storage.googleapis.com/gweb-research2023-media/pubtools/4443.pdf)第 5 节和第 6 节说明定位、内存表、日志共享与恢复优化。
+- [HBase 的事务语义](https://hbase.apache.org/acid-semantics/)列出完整行读、扫描与跨行操作的区别。
 - [Bigtable 原论文](https://research.google/pubs/bigtable-a-distributed-storage-system-for-structured-data/)第 2 节讲数据模型，第 5 节讲定位、分配与服务。
 - [Apache HBase 参考指南](https://hbase.apache.org/book.html)可查 row key design、热点、Region、WAL 和 MemStore。

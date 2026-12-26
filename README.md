@@ -13,6 +13,14 @@
 
 在页面按 `/` 或 `Ctrl/⌘ + K` 搜索中文术语、英文缩写与命令。收藏、阅读位置、已读状态、主题与字号保存在当前浏览器，可在“全部章节”中筛选。站点没有账号、分析脚本或云端进度同步。
 
+## 经典存储系统架构
+
+[图解目录](https://kimmozag.github.io/Strorage4Kimmo/systems/#maps)收录 21 组图解，覆盖存储系统、协议、数据格式和训练平台案例。每组可以切换架构图、读取流程和写入流程。点选箭头或使用上一步、下一步，查看这一轮请求传递的内容、确认条件与失败后果。图下的“设计取舍”可展开阅读。
+
+- 从 [GFS 写入流程](https://kimmozag.github.io/Strorage4Kimmo/systems/gfs/#fig-gfs-write)看数据传输和写入排序如何分工，再和 [HDFS](https://kimmozag.github.io/Strorage4Kimmo/systems/#compare) 对照。
+- 用[双栏对比](https://kimmozag.github.io/Strorage4Kimmo/systems/?left=postgres&right=rocksdb#compare)比较 PostgreSQL 和 RocksDB，也可以自行选择两个对象。切换视图或对比对象后，复制网址即可分享。
+- 图解由 Zensical 在构建时生成，不依赖第三方图表服务。关闭 JavaScript 仍可阅读三种视图和逐步说明。S3 图只描述公开接口及应用侧的读写约定。
+
 ## 预览与构建
 
 采用 [Zensical](https://github.com/zensical/zensical) 生成静态 HTML、导航、目录、站点地图和 `search.json`。自定义界面在 `overrides/`，样式与交互脚本在 `docs/styles/`、`docs/scripts/`。无需前端打包工具。
@@ -32,6 +40,7 @@ Windows PowerShell 中可以用 `py -3.12 -m venv .venv` 创建虚拟环境，�
 python scripts/lab_assets.py --check
 zensical build --clean --strict
 python scripts/check_site.py
+python scripts/check_diagrams.py
 ```
 
 静态产物在 `site/`。校验会检查页面、锚点、资源、规范网址、搜索位置和实验下载文件。图示为教学模型，延迟计算器不会访问设备。案例里的假设数值与 Linux 实验实测样本已分别注明。
@@ -39,6 +48,7 @@ python scripts/check_site.py
 ## 内容维护
 
 - 修改 `docs/` 中的 Markdown。新增章节时更新 `zensical.toml` 中的导航和文章头部的 `part`、`number`、`minutes`。专题入口依据导航顺序生成。
+- 架构图、时序步骤和对比内容在 `docs/systems/` 各章的 YAML 头部 `diagrams` 中维护。正文用 `<div data-diagram="gfs"></div>` 指定插入位置。`id` 是分享链接的一部分，`peer` 指向推荐对比的另一组图解。校验脚本检查节点连通性、步骤参与者、对比链接与生成结果。
 - 实验以 `docs/labs/` 里的 Markdown 为单一来源。修改实验后运行 `python scripts/lab_assets.py`，将更新后的五份脚本和 Notebook 同时提交。
 - 实验一到四使用 Linux 和 Python 标准库，系统调用跟踪使用 `strace`。实验五另外需要 NumPy 和 PyArrow。硬件专题中的 fio 示例另需 Flexible I/O Tester 和支持直接读取的文件系统。
 - 图片为本项目生成的教学插画。[Lucide / Feather 图标声明](docs/notices/lucide.txt)与 [Font Awesome 图标声明](docs/notices/fontawesome.txt)随站点发布。各章附原始论文和官方文档链接。

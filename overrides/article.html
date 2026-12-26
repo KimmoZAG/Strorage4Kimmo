@@ -11,8 +11,26 @@
         <button class="plain focus-mode" data-focus aria-label="专注阅读" title="专注阅读" aria-pressed="false">{{ ui.icon("maximize") }}{{ui.icon("minimize")}}</button>
       </div>
     </div>
-    {% if part %}<div class="article-label"><span>{{ "Part " ~ ui.number(part) if part < 4 else "Lab " ~ ui.number(page.meta.number) }}</span><i></i>{{ ui.icon("clock") }}约 {{ page.meta.minutes }} 分钟</div>{% endif %}
-    <article class="prose">{{ page.content }}</article>
+    {% if part %}<div class="article-label"><span>{{ "Part " ~ ui.number(part) if part < 4 else "Lab " ~ ui.number(page.meta.number) }}</span><i></i>{{ ui.icon("clock") }}约 {{ page.meta.minutes }} 分钟
+      {% if part == 3 and page.meta.diagrams %}
+        <nav aria-label="本篇图解" class="map-jump">{{ ui.icon("network") }}图解
+        {% for fig in page.meta.diagrams %}<a href="#fig-{{ fig.id }}">{{ fig.name | e }}</a>{% endfor %}
+        </nav>
+      {% endif %}
+    </div>{% endif %}
+    <article class="prose">
+      {%- if part == 3 and page.meta.diagrams -%}
+        {%- import "diagrams.html" as plates with context -%}
+        {%- set doc = namespace(body=page.content) -%}
+        {%- for fig in page.meta.diagrams -%}
+          {%- set marker = '<div data-diagram="' ~ fig.id ~ '"></div>' -%}
+          {%- set doc.body = doc.body | replace(marker, plates.render(fig)) -%}
+        {%- endfor -%}
+        {{- doc.body | safe -}}
+      {%- else -%}
+        {{- page.content -}}
+      {%- endif -%}
+    </article>
     {% if part %}
       <button class="btn secondary finished" data-finish aria-pressed="false">{{ ui.icon("circle-check") }}<span>标记为已读</span></button>
       <div class="pager">

@@ -7,12 +7,32 @@
       {% if part %}
       <div class="cat-actions">
         <a class="btn primary" href="{{ group.children[1].url | url }}" data-continue="{{ group.children[0].url }}"><span>{{ "开始阅读" if part < 4 else "开始实验" }}</span>{{ ui.icon("arrow-right") }}</a>
+        {% if part == 3 %}<a class="btn secondary" href="#maps">{{ ui.icon("network") }}按系统看图</a><a class="btn secondary compare-link" hidden href="#compare">{{ ui.icon("columns-2") }}对比设计</a>{% endif %}
         {% if part == 4 %}<a class="btn secondary" href="{{ 'examples/storage-labs.ipynb' | url }}" download="storage-labs.ipynb">{{ ui.icon("download") }}下载 Notebook</a>{% endif %}
       </div>
       {% endif %}
     </div>
     {% if part and part < 4 %}<img src="{{ ('images/' ~ ['linux','hardware','architecture'][part-1] ~ '.webp') | url }}" alt="" width="220" height="220">{% endif %}
   </div>
+  {% if part == 3 %}
+    <nav class="plate-index" aria-labelledby="maps">
+      <div class="section-title"><h2 id="maps">按系统看图</h2><span class="stats">架构图 · 读取流程 · 写入流程</span></div>
+      <div class="plate-groups">
+      {% for label, first, end in [("接口与本地引擎",1,4), ("分片与副本",4,7), ("文件与对象",7,10), ("表与数据平台",10,14)] %}
+        <div><h3>{{ label }}</h3>
+        {% for lesson in group.children[first:end] %}
+          {% for fig in lesson.meta.diagrams %}
+          <a href="{{ lesson.url | url }}#fig-{{ fig.id }}" data-id="{{ fig.id }}"
+             data-problem="{{ fig.compare.problem | e }}" data-choice="{{ fig.compare.choice | e }}"
+             data-lookup="{{ fig.compare.lookup | e }}" data-commit="{{ fig.compare.commit | e }}"
+             data-cost="{{ fig.compare.cost | e }}"><span>{{ fig.name | e }}</span>{{ ui.icon("arrow-up-right") }}</a>
+          {% endfor %}
+        {% endfor %}
+        </div>
+      {% endfor %}
+      </div>
+    </nav>
+  {% endif %}
   {% if not part %}
   <div class="filters" role="group" aria-label="筛选阅读状态">
     <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -34,6 +54,7 @@
     {% endif %}
   {% endfor %}
   <p class="empty" hidden>还没有匹配的章节。试试其他筛选条件。</p>
+  {% if part == 3 %}{% include "compare.html" %}{% endif %}
   {% if part %}
     <div class="cat-links">
       <a href="{{ 'contents/' | url }}">{{ ui.icon("list") }}全部章节</a>

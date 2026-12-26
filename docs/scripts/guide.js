@@ -173,13 +173,20 @@
     const toc = $$('.outline a[href^="#"]:not(.to-top)');
     const heads = toc.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
     const progress = $('.read-progress');
+    const topLink = $('.float-top');
+    const interactive = $$('.prose .diagram, .prose .model');
     let current = -2;
     let requested = false;
     const update = () => {
       requested = false;
       const max = Math.max(1, html.scrollHeight - innerHeight);
       progress.style.transform = 'scaleX(' + Math.min(1, scrollY / max) + ')';
-      $('.float-top').classList.toggle('shown', scrollY > innerHeight);
+      // On phones keep the floating link clear of diagrams and their controls.
+      const overlaps = innerWidth <= 880 && interactive.some(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.top < innerHeight - 14 && rect.bottom > innerHeight - 70;
+      });
+      topLink.classList.toggle('shown', scrollY > innerHeight && !overlaps);
       let index = -1;
       heads.forEach((heading, i) => {
         if (heading && !heading.hidden && heading.getBoundingClientRect().top <= 140) index = i;
@@ -203,6 +210,7 @@
     addEventListener('scroll', schedule, {passive:true});
     addEventListener('resize', schedule);
     addEventListener('load', schedule);
+    if (interactive.length && 'ResizeObserver' in window) new ResizeObserver(schedule).observe($('.prose'));
     schedule();
 
     for (const table of $$('.prose table')) {
@@ -298,7 +306,7 @@
     if (!response.ok) throw Error('index unavailable');
     const data = await response.json();
     const plain = document.createElement('template');
-    return data.items.map(item => {
+    const entries = data.items.map(item => {
       plain.innerHTML = item.text;
       const text = plain.content.textContent.replace(/\s+/g, ' ').trim();
       const title = item.title;
@@ -306,6 +314,20 @@
       return {text,title,trail,location:item.location,level:item.level,
         t:normalize(title),p:normalize(trail),body:normalize(text)};
     });
+    const diagramIndex = $('#diagram-search');
+    const views = [['map','架构图',''],['read','读取流程图','-read'],['write','写入流程图','-write']];
+    for (const el of diagramIndex?.content.children || []) {
+      const {name,link} = el.dataset;
+      for (const [key,label,suffix] of views) {
+        const title = name + ' · ' + label;
+        const text = el.dataset[key];
+        const trail = '系统架构 / 图解';
+        const aliases = key === 'map' ? '结构图 读写流程图' : (key === 'read' ? '读流程图 读路径' : '写流程图 写路径') + ' 时序图';
+        entries.push({title,text,trail,location:link+suffix,level:3,view:key,
+          t:normalize(title),p:normalize(trail),body:normalize(text+' '+aliases)});
+      }
+    }
+    return entries;
   }
   function openSearch() {
     if (dialog.open) return;
@@ -340,7 +362,11 @@
   let generation = 0;
   async function render() {
     const turn = ++generation;
-    const term = normalize(query.value).replace(/\braid(?=\d)/g, 'raid ');
+    const term = normalize(query.value).replace(/\braid(?=\d)/g, 'raid ')
+      .replace(/([a-z\d])(架构图|结构图|读写流程|读(?:取)?流程|写(?:入)?流程|时序图|读路径|写路径)/g, '$1 $2');
+    const view = /架构图|结构图|读写流程/.test(term) ? 'map' :
+      /读(?:取)?流程|读路径/.test(term) ? 'read' :
+      /写(?:入)?流程|写路径/.test(term) ? 'write' : null;
     const words = [...new Set(term.split(' ').filter(Boolean))];
     results.replaceChildren();
     selected = 0;
@@ -358,6 +384,7 @@
       const intro = level === 1 && p.includes(term);
       let score = (t === term ? 250 : t.includes(term) ? 70 : 0) + (level === 1 ? 12 : 0);
       if (intro) score += 74;
+      if (view && entry.view === view) score += 135;
       if (body.includes(term)) score += words.length > 1 ? 64 : 5;
       if (entry.location.startsWith('reading/#')) score -= 22;
       if (entry.location.endsWith('#sources')) score -= 10;

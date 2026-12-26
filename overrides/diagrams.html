@@ -1,0 +1,112 @@
+{# Diagrams are rendered at build time. The two-column grid keeps labels readable at phone widths. #}
+{% import "ui.html" as ui with context %}
+{% set pos = {"L":23, "C":50, "R":77} %}
+{% set icons = {"app":"monitor","meta":"network","service":"server","disk":"database","file":"files","ram":"memory-stick","log":"scroll-text","compute":"cpu","clock":"clock","cache":"layers"} %}
+{% macro legend(sequence=false) -%}
+<div class="map-legend" aria-hidden="true">
+  <span class="ctl">控制信息</span><span class="data">数据操作</span>{% if sequence %}<span class="ok">结果与确认</span>{% endif %}
+</div>
+{%- endmacro %}
+{% macro topology(fig) %}
+  {%- set height = (fig.nodes[-1][0][1]|int) * 130 + 72 -%}
+  <div class="topology" role="img" aria-label="{{ fig.name | e }}架构图。{% for n in fig.nodes %}{{ n[2] | e }}，{{ n[3] | e }}。{% endfor %}{% for src,dst,style,action in fig.edges %}{% for n in fig.nodes if n[0]==src %}{{ n[2] | e }}{% endfor %} 到 {% for n in fig.nodes if n[0]==dst %}{{ n[2] | e }}{% endfor %}，{{ action | e }}。{% endfor %}" style="height:{{ height }}px">
+  {% for source, target, category, label in fig.edges %}
+    {%- set x = pos[source[0]] -%}{%- set tx = pos[target[0]] -%}
+    {%- set y = (source[1]|int) * 130 + 36 -%}{%- set ty = (target[1]|int) * 130 + 36 -%}
+    <div class="map-edge {{ category }}" aria-hidden="true">
+      {%- if y == ty -%}
+        {%- set side = 1 if tx > x else -1 -%}
+        <svg viewBox="0 0 100 {{ height }}" preserveAspectRatio="none"><path d="M{{ x + 21 * side }} {{ y }} H{{ tx - 21 * side }}"/></svg>
+        <span class="tip {{ 'right' if side == 1 else 'left' }}" style="left:{{ tx - 21 * side }}%;top:{{ y }}px"></span>
+        {% if label %}<span class="edge-text across" style="left:50%;top:{{ y-15 }}px">{{ label | e }}</span>{% endif %}
+      {%- else -%}
+        {%- set side = 1 if ty > y else -1 -%}
+        {%- set start = y + 36 * side -%}{%- set end = ty - 36 * side -%}
+        {%- set elbow = start + 12 * side if x == 50 else end - 12 * side -%}
+        {%- set entry = (42 if x < 50 else 58) if tx == 50 and x != tx else tx -%}
+        {%- set exit = (42 if tx < 50 else 58) if x == 50 and x != tx else x -%}
+        <svg viewBox="0 0 100 {{ height }}" preserveAspectRatio="none"><path d="M{{ exit }} {{ start }}{% if x != tx %} V{{ elbow }} H{{ entry }}{% endif %} V{{ end }}"/></svg>
+        <span class="tip {{ 'down' if side == 1 else 'up' }}" style="left:{{ entry }}%;top:{{ end }}px"></span>
+        {%- if label -%}
+          <span class="edge-text" style="left:{{ tx if x == 50 else x }}%;top:{{ start + (31 if x == 50 else 26) * side }}px">{{ label | e }}</span>
+        {%- endif -%}
+      {%- endif -%}
+    </div>
+  {% endfor %}
+  {% for place, kind, name, detail in fig.nodes %}
+    <div class="map-node {{ kind }}" aria-hidden="true" style="left:{{ pos[place[0]] }}%;top:{{ (place[1]|int)*130 }}px">
+      {{ ui.icon(icons[kind]) }}<div><b>{{ name | e }}</b><small>{{ detail | e }}</small></div>
+    </div>
+  {% endfor %}
+  </div>
+  {{ legend() }}
+  <p class="map-note">{{ fig.overview | e }}</p>
+{% endmacro %}
+
+{% macro sequence(seq) %}
+  <div class="seq" style="--lanes:{{ seq.actors | length }}">
+    <div class="lanes" aria-hidden="true">
+      {%- for name in seq.actors %}<span>{{ name | e }}</span>{% endfor -%}
+    </div>
+    <ol class="messages">
+    {% for a, b, category, label, explanation in seq.steps %}
+      {%- set start = (2*a + 1) * 50 -%}{%- set end = (2*b + 1) * 50 -%}
+      {%- set direction = 'forward' if a < b else ('return' if a > b else ('loop-back' if 2*a+1 > seq.actors|length else 'loop-out')) -%}
+      <li class="message {{ category }} {{ direction }}" style="--from:{{ start }}%;--to:{{ end }}%">
+        <span class="seq-num" aria-hidden="true">{{ loop.index }}</span>
+        <span class="dispatch">
+          <span class="signal" aria-hidden="true"></span>
+          <span class="msg-label"><span class="actors">{{ seq.actors[a] | e }}{{ " → " ~ seq.actors[b] | e if a != b else " 内部" }}</span>{{ label | e }}</span>
+        </span>
+        <span class="explain">{{ explanation | e }}</span>
+      </li>
+    {% endfor %}
+    </ol>
+    {{ legend(true) }}
+    <div class="seq-note" hidden>
+      <div class="seq-tools">
+        <span class="seq-pos"></span>
+        <span class="seq-help">点选图中步骤查看说明</span>
+        <button type="button" data-back aria-label="上一步">{{ ui.icon("chevron-left") }}</button>
+        <button type="button" data-next aria-label="下一步">{{ ui.icon("chevron-right") }}</button>
+      </div>
+      <div role="status" aria-atomic="true"><b></b><span></span></div>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro render(fig) -%}
+{%- set id = 'fig-' ~ fig.id -%}
+<figure class="diagram" id="{{ id }}" aria-labelledby="{{ id }}-name">
+  <figcaption class="map-head">
+    <span class="map-name" id="{{ id }}-name">{{ ui.icon("network") }}{{ fig.name | e }}</span>
+    <button type="button" class="map-expand" hidden aria-haspopup="dialog">{{ ui.icon("maximize") }}放大</button>
+  </figcaption>
+  <div class="map-tabs" hidden>
+  {% for tab, label in [("map","架构图"),("read","读取流程"),("write","写入流程")] %}
+    <button type="button" id="{{ id }}-{{ tab }}-tab" aria-controls="{{ id }}-{{ tab }}">{{ label }}</button>
+  {% endfor %}
+  </div>
+  {% for tab, label in [("map","架构图"),("read","读取流程"),("write","写入流程")] %}
+  <div class="map-panel" id="{{ id }}-{{ tab }}">
+    <div class="map-topic"><span>{{ label }} · </span>{{ (fig.topic if tab == "map" else fig[tab].title) | e }}</div>
+    {% if tab == "map" %}{{ topology(fig) }}{% else %}{{ sequence(fig[tab]) }}{% endif %}
+  </div>
+  {% endfor %}
+  <div class="map-bottom">
+    <details class="map-recap">
+      <summary>设计取舍</summary>
+      <dl>
+      {% for key, label in [("problem","解决的问题"), ("choice","设计选择"), ("commit","写入保证"), ("cost","代价与限制")] %}
+        <div><dt>{{ label }}</dt><dd>{{ fig.compare[key] | e }}</dd></div>
+      {% endfor %}
+      </dl>
+    </details>
+    {% for lesson in group.children[1:] %}
+      {% for other in lesson.meta.diagrams if other.id == fig.peer %}
+        <a class="map-versus" href="{{ group.children[0].url | url }}?left={{ fig.id }}&amp;right={{ other.id }}#compare">对比 {{ other.name | e }}{{ ui.icon("arrow-up-right") }}</a>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</figure>
+{%- endmacro %}

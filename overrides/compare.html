@@ -1,0 +1,29 @@
+<section id="compare" aria-labelledby="compare-title" hidden>
+  <div class="section-title"><h2 id="compare-title">并排看两种设计</h2><a href="#maps">图解目录{{ ui.icon("arrow-up") }}</a></div>
+  <p>选两个系统，看看同一个问题分别由谁解决。点开读写流程，可以逐步核对请求和确认。</p>
+  <div class="compare-examples" role="group" aria-label="常用对照">
+    {% for a, b, label in [("gfs", "hdfs", "大文件追加"), ("postgres", "rocksdb", "单机引擎"), ("dynamo", "raft", "副本确认"), ("bigtable", "hbase", "有序行存储"), ("s3", "iceberg", "数据集发布")] %}
+    <button type="button" data-a="{{ a }}" data-b="{{ b }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+  <div class="compare-wrap">
+    <table class="compare-table" aria-label="系统架构与读写取舍">
+      <thead><tr>
+        <th scope="col" class="comparison-axis">比较维度</th>
+        <th scope="col"><select aria-label="左侧系统"></select></th>
+        <th scope="col"><select aria-label="右侧系统"></select></th>
+      </tr></thead>
+      <tbody>
+      {% for field, label, link, hint in [("problem","解决什么问题","",""),("choice","为什么这样设计","","架构图"),("lookup","读取路径","-read","读取流程"),("commit","写成功的条件","-write","写入流程"),("cost","代价与限制","","")] %}
+        <tr data-field="{{ field }}">
+          <th scope="row">{{ label }}</th>
+          {% for column in [0,1] %}
+          <td><span></span>{% if hint %}<a href="#maps" data-suffix="{{ link }}">{{ hint }}{{ ui.icon("arrow-up-right") }}</a>{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <span class="compare-status" role="status"></span>
+</section>

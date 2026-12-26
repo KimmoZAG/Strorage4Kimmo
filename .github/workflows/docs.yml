@@ -27,13 +27,16 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - name: Check downloads, build and validate links
+      - name: Check downloads, build and validate links and diagrams
         run: |
           python scripts/lab_assets.py --check
           zensical build --clean --strict
           python scripts/check_site.py
+          python scripts/check_diagrams.py
           node --check docs/scripts/guide.js
           node --check docs/scripts/models.js
+          node --check docs/scripts/diagrams.js
+          node --check docs/scripts/compare.js
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

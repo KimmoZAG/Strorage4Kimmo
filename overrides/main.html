@@ -30,6 +30,11 @@
   </script>
   <link rel="stylesheet" href="{{ 'styles/guide.css' | url }}">
   {% if kind in ["resource","lesson"] %}<link rel="stylesheet" href="{{ 'styles/reading.css' | url }}">{% endif %}
+  {% if part == 3 %}
+  <link rel="stylesheet" href="{{ 'styles/diagrams.css' | url }}">
+  {% if kind == "lesson" %}<script src="{{ 'scripts/diagrams.js' | url }}" defer></script>
+  {% else %}<script src="{{ 'scripts/compare.js' | url }}" defer></script>{% endif %}
+  {% endif %}
   <script src="{{ 'scripts/guide.js' | url }}" defer></script>
   {% if kind == "lesson" %}<script src="{{ 'scripts/models.js' | url }}" defer></script>{% endif %}
 </head>
@@ -70,6 +75,15 @@
     </div>
     <div class="finder-keys"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
   </dialog>
+  {# Zensical indexes Markdown before rendering the custom diagrams. Add their entry points. #}
+  <template id="diagram-search">
+    {%- for lesson in nav.items[3].children[1:] -%}
+      {%- for fig in lesson.meta.diagrams -%}
+        <span data-link="{{ lesson.url }}#fig-{{ fig.id }}" data-name="{{ fig.name | e }}"
+              data-map="{{ fig.topic | e }}" data-read="{{ fig.read.title | e }}" data-write="{{ fig.write.title | e }}"></span>
+      {%- endfor -%}
+    {%- endfor -%}
+  </template>
   <main id="main" tabindex="-1">
     {% if kind == "home" %}{% include "home.html" %}
     {% elif kind in ["section","contents"] %}{% include "catalog.html" %}
