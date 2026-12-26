@@ -88,5 +88,5 @@ metrics-0.csv       fsync   success
 
 ## 参考资料 { #sources }
 
-- 回到[从 Python 的 write() 到数据落盘](../linux/io-path.md)复习路径层次。
+- 回到[从 Python 读写一个文件，到磁盘发生了什么？](../linux/io-path.md)复习路径层次。
 - [strace(1)](https://man7.org/linux/man-pages/man1/strace.1.html)给出跟踪范围和描述符显示选项。

@@ -1,13 +1,45 @@
 ---
-title: "绕过缓存和并发提交是两件事"
-description: "把 O_DIRECT、同步持久化和 io_uring 放回各自的位置，判断什么时候值得提高并发。"
+title: 绕过页缓存和并发提交是两件事
+description: 用同一个用户缓冲试读普通文件与 O_DIRECT，区分缓存、并发度和同步写入语义。
 kind: lesson
 part: 1
-number: 7
-minutes: 6
+number: 8
+minutes: 12
+lab:
+  terms: O_DIRECT 直接IO 直接读 异步 对齐 preadv
+  file: 08-direct.py
+  label: 直接 I/O 与并发
+  question: 关闭 Python 缓冲等于绕过页缓存吗？
+trace:
+  name: 缓存选择与完成方式
+  views:
+  - id: cache
+    label: 数据放哪里
+    title: 固定一个线程，只改变缓存路径
+    actors: [应用, 文件系统, 页缓存, 块设备]
+    steps:
+    - [0, 1, ctl, 普通 preadv, 应用指定偏移和接收缓冲。裸 fd 没有 Python 文件对象的预取层。]
+    - [1, 2, ctl, 查找文件缓存, 本例刚刚写完这些页，假设数据仍然驻留并有效。]
+    - [2, 0, data, 复制到接收缓冲, 普通读复用现有内存数据，不用重新向设备取这段内容。]
+    - [0, 1, ctl, 改用 O_DIRECT, 先关闭普通读者，再用直接 I/O 标志打开已同步的同一文件。]
+    - [1, 3, ctl, 准备设备请求, 假定支持直接路径并满足对齐要求。文件系统仍需要解析文件块的映射。]
+    - [3, 0, data, 交回这段数据, 通常尝试向用户提供的缓冲传输文件内容。驱动或硬件仍可能使用额外中间缓冲。]
+    - [1, 0, ok, 返回读取长度, 两次调用都可以阻塞当前线程。绕过页缓存不代表已经采用异步接口。]
+  - id: queue
+    label: 何时等结果
+    title: 并发提交两个独立的读取任务
+    actors: [应用, 提交队列, 内核, 完成队列]
+    steps:
+    - [0, 1, ctl, 登记 A 和缓冲区, 用不同标识对应每个请求，缓冲区要一直有效到操作完成。]
+    - [0, 1, ctl, 再登记 B, A 和 B 可独立执行，提交前不需要先等待 A 的读取结果。]
+    - [1, 2, ctl, 内核取得请求, 可批量提交，某些任务还可能由工作线程执行。]
+    - [2, 3, ok, B 先完成, 假设 B 命中页缓存而 A 需要等待设备。完成次序不保证和提交次序一致。]
+    - [3, 0, ok, 取回 B 的结果, 通过标识找回对应的任务和缓冲，检查错误及短读。]
+    - [2, 3, ok, A 稍后完成, 本例的 A 等到了设备数据，内核把结果写入完成队列。]
+    - [3, 0, ok, 处理 A 的结果, 两个完成事件分开处理。缓存路径、并发方式和持久化策略可以分别选择。]
 ---
 
-# 绕过缓存和并发提交是两件事
+# 绕过页缓存和并发提交是两件事
 
 为了让训练更快，你把读取代码改成 `async def`，还设置了 `buffering=0`。结果数据加载还是一卡一卡。要看懂原因，先把三个常被放在一起的决定分开。
 
@@ -28,6 +60,81 @@ Python 的 `open(path, "rb", buffering=0)` 去掉的是 Python 自己的二进�
 代价是缓冲区地址、文件偏移和长度可能都要满足对齐条件。要求因内核、文件系统和设备而异。支持的系统可以用 `statx` 的 `STATX_DIOALIGN` 查询相关限制。未对齐时有的路径报错，有的回退到缓冲 I/O。混用同一区间的直接 I/O、映射和普通读写也可能付出额外的一致性成本。
 
 设备仍然可能有自己的易失性缓存。`O_DIRECT` 和“断电后保留”是不同承诺。需要同步写入语义时仍应选择相应的同步操作或标志。
+
+<div data-linux-trace></div>
+
+## 动手验证 · 给两条读路径同一个缓冲区 { #lab }
+
+先写入并同步一份 1 MiB 文件，再用相同的缓冲、长度和偏移各读两遍。`os.preadv` 直接接收一组可写缓冲，允许我们提供地址通常按页对齐的匿名 `mmap`。这里的映射只用作接收数据的内存，没有把被测文件本身映射进进程。
+
+刻意不驱逐刚写的文件页。这样普通读有机会直接命中，便于和 `O_DIRECT` 比较。先完成所有普通读取并关掉描述符，再打开直接读路径。两边都只读取已经写完、不再变化的文件。
+
+<div data-linux-download></div>
+
+```python
+import mmap
+import os
+import tempfile
+from pathlib import Path
+
+def charged():
+    try:
+        lines = Path("/proc/self/io").read_text().splitlines()
+        return int(dict(s.split(":") for s in lines)["read_bytes"])
+    except (OSError, KeyError):
+        return None
+
+size = 1024**2
+payload = b"z" * size
+with tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR") or "/tmp") as folder:
+    path = Path(folder) / "features.bin"
+    with path.open("wb") as f:
+        f.write(payload)
+        f.flush()
+        os.fsync(f.fileno())
+    with mmap.mmap(-1, size) as buf:
+        for flag in (0, getattr(os, "O_DIRECT", None)):
+            if flag is None:
+                print("当前 Python 没有 O_DIRECT")
+                break
+            label = "普通读" if flag == 0 else "尝试直接读"
+            try:
+                fd = os.open(path, os.O_RDONLY | flag)
+                try:
+                    for i in (1, 2):
+                        start = charged()
+                        n = os.preadv(fd, [buf], 0)
+                        end = charged()
+                        if n != size or buf[:] != payload:
+                            raise ValueError("短读或内容不一致")
+                        delta = end - start if None not in (start, end) else "?"
+                        print(label, i, "收到", n, "存储读取", delta)
+                finally:
+                    os.close(fd)
+            except OSError as error:
+                if not flag:
+                    raise
+                print("直接读未成功", error)
+```
+
+一次 WSL 2、ext4 实测得到以下结果。
+
+```text
+普通读 1 收到 1048576 存储读取 0
+普通读 2 收到 1048576 存储读取 0
+尝试直接读 1 收到 1048576 存储读取 1048576
+尝试直接读 2 收到 1048576 存储读取 1048576
+```
+
+四次内容都相同。普通读同样没有 Python 的文件缓冲，进程新增的存储读取却为 0。直接读的两遍各增加 1 MiB，符合没有复用 Linux 文件页缓存的预期。这不能判断设备是否命中自己的缓存，也不代表直接读在所有工作负载中更快。
+
+**换一个变量。** 只把 `size` 改为 `4 * 1024**2`，再比较每次返回和存储读取的字节。若需要测速，应把逐字节结果核对、缓冲分配和采样时间移出测量区间。这段代码只验证路径。
+
+### 我的机器没有出现这个差别 { #alignment }
+
+- `Invalid argument` 可能说明当前文件系统不接受该模式，或地址、长度、偏移不符合要求。按页对齐只是常见情况下的实用起点，不能代替查询该文件的约束。
+- 若两组读都增加了存储读取，普通读期间可能发生了回收，或者文件系统的缓存行为不同。先跑[页缓存实验](cache.md#lab)观察驻留情况。
+- 若两组都为 0，先查临时目录所在文件系统和计数器支持。某些环境下直接 I/O 可能退化。缺少 `/proc/self/io` 时脚本打印 `?`，不能把缺测当成 0。
 
 ## 从串行读取变成有限并发 { #concurrency }
 
@@ -84,3 +191,6 @@ with TemporaryDirectory() as folder:
 - [open(2) 的 O_DIRECT 说明](https://man7.org/linux/man-pages/man2/open.2.html)和 [statx(2)](https://man7.org/linux/man-pages/man2/statx.2.html)给出直接 I/O 的约束。
 - [io_uring(7)](https://man7.org/linux/man-pages/man7/io_uring.7.html)介绍两类队列与完成结果。
 - [Python asyncio.to_thread](https://docs.python.org/3/library/asyncio-task.html#asyncio.to_thread)给出在协程中隔离阻塞 I/O 的一个方法。
+
+- [Python os.preadv](https://docs.python.org/3/library/os.html#os.preadv)说明如何用显式偏移把数据放进可写缓冲。
+- [Linux 文件 I/O 实现](https://docs.kernel.org/filesystems/iomap/operations.html)介绍普通缓冲读写与直接 I/O 的不同处理。

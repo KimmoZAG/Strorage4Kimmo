@@ -1,29 +1,166 @@
 ---
-title: "训练卡住了，怎么判断是不是磁盘？"
-description: "用一组慢批次串起进程、内存和设备指标。学会用对照实验检验瓶颈假设。"
+title: 把一次读写的三层计数对起来
+description: 用同一份文件完成写入、同步、首读和复读。粘贴自己的结果，沿着应用、进程和块设备定位等待。
 kind: lesson
 part: 1
-number: 8
-minutes: 7
+number: 9
+minutes: 15
+lab:
+  terms: read_bytes write_bytes 设备计数 读写对照 进程 磁盘 实测
+  file: 09-correlate.py
+  label: 全路径对照
+  question: 从写入到复读，设备在哪一段真正忙起来？
+trace:
+  name: 四个时间窗怎么解释
+  views:
+  - id: writes
+    label: 写入与同步
+    title: 本次 8 MiB 文件的写入记录
+    actors: [Python, 页缓存, 文件系统, 块设备]
+    steps:
+    - [0, 1, data, 写入并 flush, 大块数据可能绕过 Python 缓冲的暂存，仍可进入 Linux 页缓存。]
+    - [1, 0, ok, 返回 8 MiB, 样本的进程 write_bytes 已增加，设备统计在这个窗口没有增加写完成。]
+    - [0, 2, ctl, 请求文件同步, 从这里开始统计第二个时间窗。应用没有再写入新数据。]
+    - [2, 3, data, 提交写回与日志, 样本显示设备多了 16496 个写扇区。超出文件大小的部分无法仅凭这些统计精确归因。]
+    - [3, 2, ok, 报告完成, 这些写完成可能包括不同类型的工作。设备缓存刷新另有计数。]
+    - [2, 0, ok, fsync 成功, 本例中等待主要落在同步窗口。另一次运行时，后台写回可能在更早的窗口出现。]
+  - id: reads
+    label: 首读与复读
+    title: 两遍使用同一个接收缓冲
+    actors: [Python, 页缓存, 存储栈]
+    steps:
+    - [0, 1, ctl, 首读 8 MiB, 此前已请求回收这个文件的数据页。本例假设内核接受了建议。]
+    - [1, 2, ctl, 缓存缺失，发出读, 块层可拆成多笔设备请求。样本记录了七笔读完成。]
+    - [2, 1, data, 填入缓存, 样本中设备读量与进程存储读取的增量一致。并发负载下二者未必相同。]
+    - [1, 0, data, 交还第一次读取, 应用拿到 8 MiB，计时结束后再核对字节。]
+    - [0, 1, ctl, 回到文件开头, 第二遍取相同范围。读者复用同一块用户缓冲，缓存仍在内核。]
+    - [1, 0, ok, 再次拿到 8 MiB, 本次两个下层读计数都没有增加。不能用这次热读给磁盘的物理带宽打分。]
 ---
 
-# 训练卡住了，怎么判断是不是磁盘？
+# 把一次读写的三层计数对起来
 
-训练吞吐从每秒 900 个样本掉到 400 个，GPU 利用率也下降了。有人建议直接买一块更快的 SSD。先看吞吐下降的那几秒，训练线程究竟在等什么？
+训练吞吐从每秒 900 个样本掉到 400 个。你的脚本说它每轮读了 8 GiB，设备却只报告了几十 MiB 的读取。哪边算错了？先让同一个 Python 进程写一份文件、等待同步、再完整读两遍。只要四个时间窗，就能看到“读写字节”这个词在三个地方有三种含义。
+
+## 先读一组真实记录 { #measurements }
+
+以下来自 Linux 6.6、WSL 2、ext4 上的一次运行，文件在 Linux 的 `/tmp`，背后是虚拟磁盘。点击不同阶段，看应用和设备的数字怎样错开。运行下方实验后，也可以把自己的四行输出粘进图里。
+
+<div data-linux-results></div>
+
+```text
+阶段 应用B 进程B 完成请求 扇区 耗时us
+write 8388608 8388608 0 0 3153
+sync 0 0 10 16496 6221
+read1 8388608 8388608 7 16384 3729
+read2 8388608 0 0 0 1220
+```
+
+这张表中，`write` 和 `sync` 两行观察写方向，`read1` 和 `read2` 两行观察读方向。时间单位是微秒。三层计数覆盖的对象不同，**不能相加，也不应把每行都当成守恒等式**。
+
+1. **写入和 flush。** 应用写完 8 MiB，进程的 `write_bytes` 已增加 8 MiB，设备却还没有写完成。这与数据先进入页缓存、存储写入提前记账相符。
+2. **同步。** 应用没有交给文件新字节，设备却完成了 10 个写请求。`16496 × 512` 比 8 MiB 多 56 KiB。文件系统元数据、日志或其他工作都可能贡献这部分流量。计数无法拆清各自的份额。
+3. **首读。** 已向内核建议回收文件缓存。应用收到 8 MiB，进程存储读取也增加了 8 MiB，设备读增加了 16384 个统计扇区。读设备内容、填充缓存再交给用户的解释符合这组证据。
+4. **复读。** 应用仍拿到 8 MiB，另外两层没有新增读取。约 1.22 ms 的时间还包括系统调用和内存复制。把 8 MiB 除以这个时间衡量的是本次热读的有效吞吐。
+
+## 动手验证 · 对同一个文件采四个时间窗 { #lab }
+
+只用 Python 标准库。脚本写入 8 MiB 数据，分配可复用的读取缓冲。`write` 包含 Python 写入和刷新，`sync` 只对同一个 fd 调用 `fsync`，两次读都从偏移 0 开始。每次读完都在计时结束后核对内容，避免把比较时间算到文件读取上。
+
+<div data-linux-download></div>
+
+```python
+import os
+import tempfile
+from pathlib import Path
+from time import perf_counter_ns
+
+def sample(reading):
+    try:
+        lines = Path("/proc/self/io").read_text().splitlines()
+        key = "read_bytes" if reading else "write_bytes"
+        process = int(dict(s.split(":") for s in lines)[key])
+    except (KeyError, OSError):
+        process = None
+    try:
+        stats = stat_file.read_text().split()
+        pos = 0 if reading else 4
+        requests, sectors = int(stats[pos]), int(stats[pos + 2])
+    except (OSError, IndexError):
+        requests = sectors = None
+    return process, requests, sectors
+
+def measure(name, operation):
+    reading = name.startswith("read")
+    before = sample(reading)
+    start = perf_counter_ns()
+    app = operation()
+    us = (perf_counter_ns() - start) // 1000
+    after = sample(reading)
+    diff = [b - a if None not in (a, b) and b >= a else "?"
+            for a, b in zip(before, after)]
+    print(name, app, *diff, us)
+
+size = 8 * 1024**2
+payload = b"x" * size
+with tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR") or "/tmp") as folder:
+    path = Path(folder) / "features.bin"
+    with path.open("w+b") as f:
+        fd = f.fileno()
+        dev = os.fstat(fd).st_dev
+        stat_file = Path(f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}/stat")
+
+        def write_data():
+            n = f.write(payload)
+            f.flush()
+            if n != size:
+                raise IOError("短写")
+            return n
+
+        def sync_data():
+            os.fsync(fd)
+            return 0
+
+        buf = bytearray(size)
+
+        def read_data():
+            f.seek(0)
+            n = f.readinto(buf)
+            if n != size:
+                raise IOError("短读")
+            return n
+
+        print("阶段 应用B 进程B 完成请求 扇区 耗时us")
+        measure("write", write_data)
+        measure("sync", sync_data)
+        try:
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        except (AttributeError, OSError):
+            pass  # 首读也可能命中
+        for label in ("read1", "read2"):
+            measure(label, read_data)
+            if buf != payload:
+                raise ValueError("内容发生变化")
+```
+
+输出的前两列数字来自应用和当前进程，后两列 I/O 计数来自 `st_dev` 对应的整个统计节点。没有权限或找不到节点时用 `?` 占位。两个计数器只能先后采样，所以时间窗接近但并非严格同步。设备统计覆盖的范围也比代码内部计时略宽。
+
+**换一个变量。** 在首次运行后，注释掉建议回收的整个 `try … except` 代码块，保留文件同步。再运行一次，把输出放回[读写对照图](#measurements)。首读的进程读取是否也接近 0？如果没有，先看[文件实际驻留](cache.md#lab)再作判断。
+
+### 数字对不上时，从哪里查 { #mismatch }
+
+| 看到的结果 | 先验证什么 |
+| --- | --- |
+| 首读、复读的进程读取都为 0 | 临时目录是否是内存文件系统，回收建议是否生效 |
+| 进程读为 0，设备读仍增加 | 其他进程、其他挂载使用相同设备，或前一阶段仍有在途 I/O |
+| 写阶段已经有大量写完成 | 写回可能早已启动，可能有同步挂载、内存压力或其他写者 |
+| `sync` 耗时明显，新增写扇区很少 | 是否在等已有写回、日志提交、缓存刷新或排队 |
+| 进程有读，设备却是 `?` | 查看 `findmnt -T /tmp`，确认是否是容器视图、网络或虚拟文件系统 |
+
+<div data-linux-trace></div>
 
 ## 以同一时间窗看三层指标 { #layers }
 
 让程序每隔几秒打印一次取批耗时、训练耗时和样本数。使用单调时钟计持续时间，另记一个便于和监控对齐的时间戳。若涉及异步 GPU 操作，应使用框架的事件或正确的同步边界，避免把异步提交时间误当作完整计算时间。
-
-<figure class="flow">
-  <ol>
-    <li><strong>应用</strong><span>批次等待</span></li>
-    <li><strong>进程</strong><span>读写与 CPU</span></li>
-    <li><strong>系统</strong><span>内存与压力</span></li>
-    <li><strong>设备</strong><span>排队和完成</span></li>
-  </ol>
-  <figcaption>先在应用中找到慢批次，再拿同一时间窗的系统指标做对照。</figcaption>
-</figure>
 
 在另一个终端使用下面的只读命令。`pidstat` 和 `iostat` 常由 `sysstat` 提供。如果环境没有这两个工具，先用 `/proc` 和 `vmstat`，仍然能建立初步证据。
 
@@ -89,3 +226,6 @@ nvme0n1    4000   256000      2.00    8.00   96.00
 - [proc_pid_io(5)](https://man7.org/linux/man-pages/man5/proc_pid_io.5.html)定义进程 I/O 字段及局限。
 - [iostat(1)](https://man7.org/linux/man-pages/man1/iostat.1.html)解释请求等待、队列和设备忙碌时间。
 - [Linux PSI 文档](https://docs.kernel.org/accounting/psi.html)解释资源压力时间的计算。
+
+- [Linux 块层统计说明](https://docs.kernel.org/block/stat.html)定义读写完成数、扇区和刷新计数。
+- [Python 的计时接口](https://docs.python.org/3/library/time.html#time.perf_counter_ns)说明如何测量短时间间隔。

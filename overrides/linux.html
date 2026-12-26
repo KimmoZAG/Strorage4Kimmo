@@ -1,0 +1,173 @@
+{# Linux reading route. Diagrams, lab links and script names come from the lesson metadata. #}
+{% import "ui.html" as ui with context %}
+{% import "diagrams.html" as plates with context %}
+
+{% macro experiments(section) %}
+<section class="io-labs" aria-labelledby="experiments">
+  <div class="section-title">
+    <h2 id="experiments">按环节做实验</h2>
+    <a href="{{ 'linux/observe/' | url }}#measurements">查看实测数据 {{ ui.icon("arrow-up-right") }}</a>
+  </div>
+  <nav class="io-grid" aria-label="分层实验">
+  {% for lesson in section.children[1:] %}
+    {% set lab = lesson.meta.lab %}
+    <a class="io-tile" data-lab="{{ loop.index }}" href="{{ lesson.url | url }}#lab">
+      <span><b>{{ ui.number(loop.index) }}</b>{{ lab.label | e }}{{ ui.icon("arrow-up-right") }}</span>
+      <small>{{ lab.question | e }}</small>
+    </a>
+  {% endfor %}
+  </nav>
+  <div class="io-pack">
+    <div><strong>在 Linux 或 WSL 2 运行</strong><span>Python 3.10+ 标准库，临时文件自动清理，无需 root。</span></div>
+    <a href="{{ 'examples/linux-io.ipynb' | url }}" download="linux-io.ipynb">{{ ui.icon("download") }}Notebook</a>
+    <a href="{{ 'examples/linux-io.zip' | url }}" download="linux-io.zip">{{ ui.icon("archive") }}全部实验包</a>
+  </div>
+  <details class="io-prep">
+    <summary>第一次做实验，怎样开始？</summary>
+    <p>下载实验包并解压，在 Linux 终端进入解压目录，运行 <code>python3 01-buffer.py</code>。也可以下载 Notebook，在 Linux 或 WSL 2 的 Python 内核中逐格运行。每一组都可单独执行。</p>
+    <p>先用 <code>findmnt -T /tmp</code> 看存储类型。建议选择有约 32 MiB 可用空间的本地 ext4 目录。若临时目录是内存文件系统，可以把 <code>TMPDIR</code> 设为已有的可写本地目录。WSL 的 <code>/mnt/c</code> 与 Linux 虚拟磁盘路径不同。</p>
+    <p>可选的 strace、fincore 和 filefrag 分别显示系统调用、驻留页和区段。工具或内核统计不可用时，保留其余观测，问号表示缺测。脚本只写各自的临时文件，不改设备参数，不清空全机缓存。</p>
+    <p>想一次走完全程，运行 <code>python3 09-correlate.py</code>，把四行数字粘到<a href="{{ 'linux/observe/' | url }}#measurements">读写对照图</a>中。</p>
+  </details>
+</section>
+{% endmacro %}
+
+{% macro download(lab) -%}
+<div class="io-download">
+  <div>
+    <a href="{{ ('examples/' ~ lab.file) | url }}" download="{{ lab.file }}" class="io-file">{{ ui.icon("download") }}{{ lab.file }}</a>
+    <a href="{{ 'examples/linux-io.ipynb' | url }}" download="linux-io.ipynb">Notebook</a>
+    <a href="{{ 'linux/' | url }}#experiments">全部实验 {{ ui.icon("arrow-up-right") }}</a>
+  </div>
+  <div class="io-command">
+    <span aria-hidden="true">$</span><code>python3 {{ lab.file }}</code>
+    <button hidden type="button" data-io-copy aria-label="复制运行命令">{{ ui.icon("copy") }}<span>复制</span></button>
+  </div>
+  <small>Linux / WSL 2 · Python 3.10+ · 在下载目录执行</small>
+</div>
+{%- endmacro %}
+
+{% macro trace(fig, number) -%}
+{%- set id = 'fig-io-' ~ number -%}
+<figure class="diagram io-trace" id="{{ id }}" aria-labelledby="{{ id }}-name">
+  <figcaption class="map-head">
+    <span class="map-name" id="{{ id }}-name">{{ ui.icon("workflow") }}{{ fig.name | e }}</span>
+    <button type="button" class="map-expand" hidden aria-haspopup="dialog">{{ ui.icon("maximize") }}放大</button>
+  </figcaption>
+  <div class="map-tabs" hidden>
+    {% for v in fig.views %}
+      <button type="button" id="{{ id }}-{{ v.id }}-tab" aria-controls="{{ id }}-{{ v.id }}">{{ v.label | e }}</button>
+    {% endfor %}
+  </div>
+  {% for v in fig.views %}
+    <div class="map-panel" id="{{ id }}-{{ v.id }}">
+      <div class="map-topic"><span>{{ v.label | e }} · </span>{{ v.title | e }}</div>
+      {{ plates.sequence(v) }}
+    </div>
+  {% endfor %}
+  <div class="io-trace-link"><a href="#lab">{{ ui.icon("square-terminal") }}动手验证这一层 {{ ui.icon("arrow-right") }}</a></div>
+</figure>
+{%- endmacro %}
+
+{% macro route(routes) -%}
+<figure class="io-route io-widget" aria-labelledby="io-heading">
+  <figcaption class="io-head" id="io-heading">{{ ui.icon("workflow") }}从 Python 到磁盘<span>普通文件 · 缓冲 I/O</span></figcaption>
+  <div class="io-tabs" hidden>
+    {%- for r in routes %}
+    <button type="button" id="io-{{ r.id }}-tab" aria-controls="io-{{ r.id }}">{{ r.label | e }}</button>
+    {%- endfor %}
+  </div>
+  {% for r in routes %}
+  <div class="io-path" id="io-{{ r.id }}">
+    <div class="io-path-title">{{ r.title | e }}</div>
+    <div class="io-split">
+      <div class="io-rail">
+      {% for layer, short, code, text, evidence, ch in r.steps %}
+        {% set lesson = group.children[ch] %}
+        {% set icon = 'corner-left-up' if loop.last else ['file-code','network','memory-stick','folder-tree','layers','hard-drive'][loop.index0] %}
+        {% set anchor = 'io-' ~ r.id ~ '-' ~ loop.index %}
+        <div class="io-stop{{ ' io-return' if loop.last else '' }}">
+          <button type="button" class="io-node" aria-controls="{{ anchor }}" hidden>
+            <span class="io-num">{{ loop.index }}</span>{{ ui.icon(icon) }}
+            <b>{{ layer | e }}</b><small>{{ short | e }}</small>
+          </button>
+          <div class="io-info" id="{{ anchor }}">
+            <div class="io-step-label">第 {{ loop.index }} / {{ r.steps | length }} 步</div>
+            <strong>{{ layer | e }}</strong>
+            <code>{{ code | e }}</code>
+            <p>{{ text | e }}</p>
+            <span class="io-look">{{ ui.icon("eye") }}可以观察到什么</span>
+            <p>{{ evidence | e }}</p>
+            <a href="{{ lesson.url | url }}#lab">实验 {{ ui.number(ch) }} · {{ lesson.meta.lab.label | e }}{{ ui.icon("arrow-up-right") }}</a>
+          </div>
+        </div>
+      {% endfor %}
+      {% if r.id == "hot" %}
+        <div class="io-bypass">{{ ui.icon("circle-check") }}<div><b>这段内容不用再向设备读取</b><span>跳过区段查找、块层和设备读命令</span></div></div>
+      {% endif %}
+      </div>
+      <div class="io-panel" hidden>
+        <div class="io-active" role="status" aria-atomic="true"></div>
+        <div class="io-controls"><button type="button" data-prev>{{ ui.icon("chevron-left") }}上一步</button><button type="button" data-next>下一步{{ ui.icon("chevron-right") }}</button></div>
+      </div>
+    </div>
+    <div class="io-verdict">{{ ui.icon("circle-check") }}{{ r.result | e }}</div>
+  </div>
+  {% endfor %}
+</figure>
+{%- endmacro %}
+
+{% macro page_range() -%}
+<figure class="io-range io-widget" aria-labelledby="range-heading">
+  <figcaption id="range-heading" class="io-head">{{ ui.icon("ruler") }}这次读取覆盖几页？<span>每格 1 字节</span></figcaption>
+  <div class="range-wrap">
+    <div class="range-grid" aria-hidden="true">
+      {% for first in [4080,4096] %}
+      <div>
+        <div class="range-title">第 {{ loop.index0 }} 页 · {{ "末尾" if loop.first else "开头" }} 16 字节</div>
+        <div class="range-cells">
+        {% for i in range(16) %}<i data-byte="{{ first + i }}"{{ ' class="touched"' | safe if first+i >=4094 and first+i <4102 else '' }}></i>{% endfor %}
+        </div>
+        <div class="range-ticks"><span>{{ first }}</span><span>{{ first+15 }}</span></div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="range-tools" hidden>
+      <label>起始偏移 <b data-offset>4094</b><input type="range" value="4094" min="4080" max="4096" step="1" aria-label="读取的起始偏移"></label>
+      <label>读取长度<select aria-label="读取的字节数">{% for size in [1,4,8,16] %}<option value="{{size}}"{% if size==8 %} selected{% endif %}>{{size}} 字节</option>{% endfor %}</select></label>
+    </div>
+    <output aria-live="polite">覆盖 2 页，第 0 页取 2 字节，第 1 页取 6 字节。</output>
+    <div class="range-hint">只展示 4096 字节边界两侧的局部范围。着色表示请求内容，实际取回量可能更大。</div>
+  </div>
+</figure>
+{%- endmacro %}
+
+{% macro results() -%}
+<figure class="io-results io-widget" aria-labelledby="results-heading" hidden>
+  <figcaption id="results-heading" class="io-head">{{ ui.icon("chart-no-axes-column") }}四阶段读写对照<span data-origin>WSL 2 实测</span></figcaption>
+  <div class="io-tabs" aria-label="观察阶段" role="group">
+  {% for name in ["写入","同步","首读","复读"] %}<button type="button" data-stage="{{ loop.index0 }}">{{ name }}</button>{% endfor %}
+  </div>
+  <div class="result-view" aria-live="polite" aria-atomic="true">
+    <div class="result-meters">
+    {% for name in ["应用","进程","设备"] %}
+      <div class="result-meter"><span>{{ name }}</span><div><i></i></div><b></b></div>
+    {% endfor %}
+    </div>
+    <div class="result-stats">
+      <span>请求完成 <b></b></span><span>统计扇区 <b></b></span><span>操作耗时 <b></b></span>
+    </div>
+    <p class="result-note"></p>
+  </div>
+  <details class="result-import">
+    <summary>粘贴我的实验结果</summary>
+    <form>
+      <label for="io-values">粘贴 09-correlate.py 输出的四行数字，可包含表头。</label>
+      <textarea id="io-values" rows="5" spellcheck="false" autocomplete="off" maxlength="1200" placeholder="write …&#10;sync …&#10;read1 …&#10;read2 …"></textarea>
+      <div role="alert" class="result-error"></div>
+      <div class="result-actions"><button type="submit">绘制我的数据</button><button type="reset">恢复示例</button></div>
+      <small>仅在当前页面计算，不上传，不写入浏览器存储。</small>
+    </form>
+  </details>
+</figure>
+{%- endmacro %}

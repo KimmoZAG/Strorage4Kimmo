@@ -1,17 +1,25 @@
 # 存储系统手册 · Strorage4Kimmo
 
-[在线阅读](https://kimmozag.github.io/Strorage4Kimmo/) · [全部章节](https://kimmozag.github.io/Strorage4Kimmo/contents/) · [五个实验](https://kimmozag.github.io/Strorage4Kimmo/labs/) · [Jupyter Notebook](docs/examples/storage-labs.ipynb)
+[在线阅读](https://kimmozag.github.io/Strorage4Kimmo/) · [全部章节](https://kimmozag.github.io/Strorage4Kimmo/contents/) · [Linux 分层实验](https://kimmozag.github.io/Strorage4Kimmo/linux/#experiments) · [五个专题实验](https://kimmozag.github.io/Strorage4Kimmo/labs/) · [专题实验 Notebook](docs/examples/storage-labs.ipynb)
 
 一本面向 Python 与数据分析读者的中文存储手册。以训练数据、检查点与特征查询为例，从 Linux 本地文件读写一直讲到分布式存储和分析表格式。阅读只需浏览器，无需安装内核开发环境。
 
 | 专题 | 入口 | 内容 |
 | --- | --- | --- |
-| Linux 存储栈 | [8 篇](https://kimmozag.github.io/Strorage4Kimmo/linux/) | 文件描述符、页缓存、持久化、文件系统、块层、异步 I/O 与排查 |
+| Linux 存储栈 | [9 篇](https://kimmozag.github.io/Strorage4Kimmo/linux/) | Python 读写、VFS、页缓存、持久化、文件系统、块层、驱动与设备缓存、直接 I/O 与排查 |
 | 存储硬件 | [7 篇](https://kimmozag.github.io/Strorage4Kimmo/hardware/) | 性能度量、机械硬盘、SSD、NVMe、RAID、寿命与 fio |
 | 系统架构 | [13 篇](https://kimmozag.github.io/Strorage4Kimmo/systems/) | SQLite、RocksDB、Dynamo、Raft、HDFS、Ceph、S3、Bigtable、Spanner、Iceberg |
 | 动手实验 | [5 个](https://kimmozag.github.io/Strorage4Kimmo/labs/) | Python 缓冲、页缓存、进程中断、WAL 快照和 Parquet 列裁剪 |
 
 在页面按 `/` 或 `Ctrl/⌘ + K` 搜索中文术语、英文缩写与命令。收藏、阅读位置、已读状态、主题与字号保存在当前浏览器，可在“全部章节”中筛选。站点没有账号、分析脚本或云端进度同步。
+
+## 从 Python 读写到磁盘
+
+先运行[第一篇的 8 字节示例](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#three-lines)，再切换[缓冲写入和同步](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#io-write)、[读未命中](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#io-cold)与[读命中](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#io-hot)。每一步都可以跳到相应实验。
+
+- [九个分层实验](https://kimmozag.github.io/Strorage4Kimmo/linux/#experiments)可逐篇下载，也可使用 [Linux Notebook](docs/examples/linux-io.ipynb) 或[完整实验包](https://kimmozag.github.io/Strorage4Kimmo/examples/linux-io.zip)。
+- 实验使用 Linux 或 WSL 2 和 Python 3.10+ 标准库。数据只写进自己的临时目录。可选的 `strace`、`fincore` 和 `filefrag` 提供额外证据。建议选择本地 ext4，预留 32 MiB 临时空间。
+- 解压后运行 `python3 09-correlate.py`，把四行测量结果粘到[读写对照图](https://kimmozag.github.io/Strorage4Kimmo/linux/observe/#measurements)。页面只在本机解析数据。WSL 中的设备计数反映虚拟磁盘，不能直接推断宿主机物理介质的工作量。
 
 ## 经典存储系统架构
 
@@ -38,9 +46,11 @@ Windows PowerShell 中可以用 `py -3.12 -m venv .venv` 创建虚拟环境，�
 
 ```bash
 python scripts/lab_assets.py --check
+python scripts/linux_labs.py --check
 zensical build --clean --strict
 python scripts/check_site.py
 python scripts/check_diagrams.py
+python scripts/check_linux.py
 ```
 
 静态产物在 `site/`。校验会检查页面、锚点、资源、规范网址、搜索位置和实验下载文件。图示为教学模型，延迟计算器不会访问设备。案例里的假设数值与 Linux 实验实测样本已分别注明。
@@ -49,7 +59,8 @@ python scripts/check_diagrams.py
 
 - 修改 `docs/` 中的 Markdown。新增章节时更新 `zensical.toml` 中的导航和文章头部的 `part`、`number`、`minutes`。专题入口依据导航顺序生成。
 - 架构图、时序步骤和对比内容在 `docs/systems/` 各章的 YAML 头部 `diagrams` 中维护。正文用 `<div data-diagram="gfs"></div>` 指定插入位置。`id` 是分享链接的一部分，`peer` 指向推荐对比的另一组图解。校验脚本检查节点连通性、步骤参与者、对比链接与生成结果。
-- 实验以 `docs/labs/` 里的 Markdown 为单一来源。修改实验后运行 `python scripts/lab_assets.py`，将更新后的五份脚本和 Notebook 同时提交。
+- Linux 章节在 `docs/linux/` 中维护，`lab` 定义实验入口，`routes` 与 `trace` 记录流程图。修改正文实验后运行 `python scripts/linux_labs.py`，同步生成九个脚本、独立 Notebook 与 ZIP。Linux 上可以用 `python scripts/linux_labs.py --check --smoke` 检查附件并逐个运行脚本。
+- 五个专题实验以 `docs/labs/` 里的 Markdown 为单一来源。修改实验后运行 `python scripts/lab_assets.py`，将更新后的五份脚本和 Notebook 同时提交。
 - 实验一到四使用 Linux 和 Python 标准库，系统调用跟踪使用 `strace`。实验五另外需要 NumPy 和 PyArrow。硬件专题中的 fio 示例另需 Flexible I/O Tester 和支持直接读取的文件系统。
 - 图片为本项目生成的教学插画。[Lucide / Feather 图标声明](docs/notices/lucide.txt)与 [Font Awesome 图标声明](docs/notices/fontawesome.txt)随站点发布。各章附原始论文和官方文档链接。
 

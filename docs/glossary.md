@@ -1,12 +1,12 @@
 ---
 title: 术语表
 kind: resource
-description: 91 个存储术语的中英文对照、简明解释和对应章节。
+description: 100 个存储术语的中英文对照、简明解释和对应章节。
 ---
 
 # 术语表
 
-从 Linux 文件接口到分布式数据集，共 91 个词条。输入中文、英文或缩写筛选，点击词条后的章节名查看具体例子。
+从 Linux 文件接口到分布式数据集，共 100 个词条。输入中文、英文或缩写筛选，点击词条后的章节名查看具体例子。
 
 <div class="term-tools"><input type="search" placeholder="筛选术语，如页缓存、WAL、IOPS" aria-label="筛选术语" id="term-query" autocomplete="off"><span id="term-tally" role="status"></span></div>
 
@@ -40,9 +40,13 @@ Linux 提供给各种文件系统的公共操作层。路径查找、打开和�
 
 由内核维护的文件内容缓存。不同进程可复用同一文件的已缓存区域。 [页缓存与 mmap](linux/cache.md)
 
+### 页缓存的管理单位 · folio { #folio }
+
+内核用来管理一块或多块连续物理页的内存单元。页缓存可按 folio 组织数据，不能据此假设每次读请求只取一页。 [跨页读取](linux/cache.md#boundary)
+
 ### 脏页与写回 · Dirty Page · Writeback { #dirty }
 
-脏页保存尚未同步到后端的修改。写回是将这些修改送往存储的过程。 [一次写入的旅程](linux/io-path.md)
+脏页保存尚未同步到后端的修改。写回是将这些修改送往存储的过程。 [Python 读写全程](linux/io-path.md)
 
 ### 预读 · Readahead { #readahead }
 
@@ -58,7 +62,7 @@ Linux 提供给各种文件系统的公共操作层。路径查找、打开和�
 
 ### 刷新应用缓冲 · flush { #flush }
 
-在 Python 文件对象上，把尚未提交给底层流的内容交出去。设备命令里的 flush 位于另一个层次。 [一次写入的旅程](linux/io-path.md)
+在 Python 文件对象上，把尚未提交给底层流的内容交出去。设备命令里的 flush 位于另一个层次。 [Python 读写全程](linux/io-path.md)
 
 ### 文件同步 · fsync { #fsync }
 
@@ -76,6 +80,14 @@ Linux 提供给各种文件系统的公共操作层。路径查找、打开和�
 
 用起点与长度描述一段连续块的映射，减少逐块记录地址的开销。 [文件系统与日志](linux/filesystem.md)
 
+### 延迟分配 · Delayed Allocation · delalloc { #delalloc }
+
+文件系统先接受缓冲写入，等写回时再为待写范围选择具体区段。用 filefrag 可以观察某些文件在同步前后的映射变化。 [查看延迟分配](linux/filesystem.md#lab)
+
+### 文件空洞 · Sparse File · Hole { #hole }
+
+稀疏文件中逻辑上存在但没有分配数据块的范围，读取可得到零。反过来，读到零不能证明存在空洞。 [定位文件空洞](linux/filesystem.md#sparse)
+
 ### 文件系统日志 · Journal { #journal }
 
 给一组文件系统更新留下恢复依据。记录元数据日志不等于提供应用层多文件事务。 [文件系统与日志](linux/filesystem.md)
@@ -86,11 +98,35 @@ Linux 提供给各种文件系统的公共操作层。路径查找、打开和�
 
 ### 逻辑卷管理 · LVM · Logical Volume Manager { #lvm }
 
-把物理卷 PV 组织成卷组 VG，再划分逻辑卷 LV。文件系统可以建在逻辑卷之上。 [挂载点到块设备](linux/blocks.md)
+把物理卷 PV 组织成卷组 VG，再划分逻辑卷 LV。文件系统可以建在逻辑卷之上。 [块层与设备队列](linux/blocks.md)
+
+### 块 I/O 描述 · bio { #bio }
+
+内核用来描述一笔块 I/O 的结构，关联设备、扇区范围、操作和内存片段。 [从文件偏移到块请求](linux/blocks.md#bio)
+
+### 块层请求 · request { #block-request }
+
+由块层组织并交给驱动的工作单元。兼容且相邻的读写可以合并，过大的范围也可能被拆分。 [拆分和合并](linux/blocks.md#block-layer)
+
+### 统计扇区 · Sector { #stat-sector }
+
+Linux 块设备统计中的一个读写扇区代表 512 字节。这个计数单位可能与设备的逻辑或物理块大小不同。 [设备计数换算](linux/blocks.md#lab)
 
 ### 多队列块层 · blk-mq { #blk-mq }
 
-Linux 用来组织块 I/O 请求、调度、派发与完成的多队列机制。 [挂载点到块设备](linux/blocks.md)
+Linux 用来组织块 I/O 请求、调度、派发与完成的多队列机制。 [块层与设备队列](linux/blocks.md)
+
+### 直接内存访问 · DMA · Direct Memory Access { #dma }
+
+驱动安排好地址映射后，设备可与主机内存直接传输数据。普通缓冲读之后仍可能由内核向用户空间复制。 [命令和数据的路径](linux/device.md#dma)
+
+### 设备缓存刷新 · Cache Flush { #device-flush }
+
+要求设备把先前已完成的相关写入置于非易失保障之下。它作用的缓存层与 Python 缓冲不同。 [同步的约束](linux/device.md#flush)
+
+### 强制单元访问 · FUA · Force Unit Access { #fua }
+
+写请求带有相应约束时，设备需要在满足这笔写入的非易失要求后才报告成功。 [刷新与 FUA](linux/device.md#flush)
 
 ### 直接 I/O · O_DIRECT · Direct I/O { #direct }
 

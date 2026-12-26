@@ -12,14 +12,31 @@
       </div>
     </div>
     {% if part %}<div class="article-label"><span>{{ "Part " ~ ui.number(part) if part < 4 else "Lab " ~ ui.number(page.meta.number) }}</span><i></i>{{ ui.icon("clock") }}约 {{ page.meta.minutes }} 分钟
-      {% if part == 3 and page.meta.diagrams %}
+      {% if part == 1 %}
+        <nav class="io-jump" aria-label="本篇图解与实验">
+          <a href="{{ '#journey' if page.meta.routes else '#fig-io-' ~ page.meta.number }}">{{ ui.icon("workflow") }}流程图</a>
+          <a href="#lab">{{ ui.icon("square-terminal") }}动手验证</a>
+          {% if page.meta.number == 9 %}<a href="#measurements">对照图</a>{% endif %}
+        </nav>
+      {% elif part == 3 and page.meta.diagrams %}
         <nav aria-label="本篇图解" class="map-jump">{{ ui.icon("network") }}图解
         {% for fig in page.meta.diagrams %}<a href="#fig-{{ fig.id }}">{{ fig.name | e }}</a>{% endfor %}
         </nav>
       {% endif %}
     </div>{% endif %}
     <article class="prose">
-      {%- if part == 3 and page.meta.diagrams -%}
+      {%- if part == 1 -%}
+        {%- import "linux.html" as linux with context -%}
+        {%- set doc = namespace(body=page.content | replace('<div data-linux-download></div>',linux.download(page.meta.lab))) -%}
+        {%- if page.meta.routes -%}
+          {%- set doc.body = doc.body | replace('<div data-linux-route></div>',linux.route(page.meta.routes)) -%}
+        {%- elif page.meta.trace -%}
+          {%- set doc.body = doc.body | replace('<div data-linux-trace></div>',linux.trace(page.meta.trace, page.meta.number)) -%}
+        {%- endif -%}
+        {%- if page.meta.number == 3 -%}{%- set doc.body = doc.body | replace('<div data-page-range></div>',linux.page_range()) -%}{%- endif -%}
+        {%- if page.meta.number == 9 -%}{%- set doc.body = doc.body | replace('<div data-linux-results></div>',linux.results()) -%}{%- endif -%}
+        {{- doc.body | safe -}}
+      {%- elif part == 3 and page.meta.diagrams -%}
         {%- import "diagrams.html" as plates with context -%}
         {%- set doc = namespace(body=page.content) -%}
         {%- for fig in page.meta.diagrams -%}

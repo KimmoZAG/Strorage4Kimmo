@@ -30,10 +30,13 @@ jobs:
       - name: Check downloads, build and validate links and diagrams
         run: |
           python scripts/lab_assets.py --check
+          python scripts/linux_labs.py --check --smoke
           zensical build --clean --strict
           python scripts/check_site.py
           python scripts/check_diagrams.py
+          python scripts/check_linux.py
           node --check docs/scripts/guide.js
+          node --check docs/scripts/linux.js
           node --check docs/scripts/models.js
           node --check docs/scripts/diagrams.js
           node --check docs/scripts/compare.js

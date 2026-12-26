@@ -55,16 +55,29 @@
     document.body.append(dialog);
     toggle.lastChild.textContent = '关闭';
     toggle.removeAttribute('aria-haspopup');
+    let localLink;
     dialog.addEventListener('close', () => {
       placeholder.replaceWith(fig);
       toggle.lastChild.textContent = '放大';
       toggle.setAttribute('aria-haspopup', 'dialog');
       dialog.remove();
-      toggle.focus({preventScroll:true});
-      if (toggle.getBoundingClientRect().top < 0) fig.scrollIntoView({block:'start'});
+      if (localLink) {
+        location.hash = localLink;
+        document.getElementById(localLink.slice(1))?.scrollIntoView({block:'start'});
+      } else {
+        toggle.focus({preventScroll:true});
+        if (toggle.getBoundingClientRect().top < 0) fig.scrollIntoView({block:'start'});
+      }
       window.dispatchEvent(new Event('resize'));
     }, {once:true});
     dialog.addEventListener('click', event => {
+      const anchor = event.target.closest('a[href^="#"]');
+      if (anchor && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        localLink = anchor.hash;
+        dialog.close();
+        return;
+      }
       if (event.target === dialog) {
         const r = dialog.getBoundingClientRect();
         if (event.clientX < r.left || event.clientX > r.right ||

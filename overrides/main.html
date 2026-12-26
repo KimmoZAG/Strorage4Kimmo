@@ -30,7 +30,11 @@
   </script>
   <link rel="stylesheet" href="{{ 'styles/guide.css' | url }}">
   {% if kind in ["resource","lesson"] %}<link rel="stylesheet" href="{{ 'styles/reading.css' | url }}">{% endif %}
-  {% if part == 3 %}
+  {% if part == 1 or (part == 4 and kind == "section") %}
+  <link rel="stylesheet" href="{{ 'styles/linux.css' | url }}">
+  {% if part == 1 and kind == "lesson" %}<script src="{{ 'scripts/linux.js' | url }}" defer></script>{% endif %}
+  {% endif %}
+  {% if part == 3 or (part == 1 and kind == "lesson" and page.meta.trace) %}
   <link rel="stylesheet" href="{{ 'styles/diagrams.css' | url }}">
   {% if kind == "lesson" %}<script src="{{ 'scripts/diagrams.js' | url }}" defer></script>
   {% else %}<script src="{{ 'scripts/compare.js' | url }}" defer></script>{% endif %}
@@ -83,6 +87,20 @@
               data-map="{{ fig.topic | e }}" data-read="{{ fig.read.title | e }}" data-write="{{ fig.write.title | e }}"></span>
       {%- endfor -%}
     {%- endfor -%}
+  </template>
+  <template id="linux-search">
+    {% for lesson in nav.items[1].children[1:] %}
+      <span data-link="{{ lesson.url }}#lab" data-label="{{ lesson.meta.lab.label | e }}"
+            data-file="{{ lesson.meta.lab.file }}" data-terms="{{ lesson.meta.lab.terms | e }}">{{ lesson.meta.lab.question | e }}</span>
+      {% if lesson.meta.trace %}{% for view in lesson.meta.trace.views %}
+        <span data-link="{{ lesson.url }}#fig-io-{{ lesson.meta.number }}-{{ view.id }}" data-label="{{ lesson.meta.lab.label | e }} · {{ view.label | e }}">{{ view.title | e }}</span>
+      {% endfor %}{% endif %}
+      {% if lesson.meta.routes %}{% for path in lesson.meta.routes %}
+        <span data-link="{{ lesson.url }}#io-{{ path.id }}" data-label="Linux {{ path.label | e }}" data-mode="{{ path.id }}">{{ path.title | e }}</span>
+      {% endfor %}{% endif %}
+    {% endfor %}
+    <span data-link="linux/io-path/#journey" data-label="Linux 读写流程图">从 Python 经过页缓存、文件系统、块层到磁盘，切换三条路线逐步查看。</span>
+    <span data-link="linux/observe/#measurements" data-label="Linux 读写对照图">粘贴四阶段实验结果，比较进程和设备的读写计数。</span>
   </template>
   <main id="main" tabindex="-1">
     {% if kind == "home" %}{% include "home.html" %}

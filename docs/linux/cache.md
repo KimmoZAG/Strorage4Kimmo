@@ -1,13 +1,46 @@
 ---
-title: "第二次读数据，为什么更快？"
-description: "追踪缓存命中、预读和缺页。读完就能解释 mmap 为什么能省下一次复制，却未必降低总耗时。"
+title: 读 8 字节，为什么页缓存多了 4 页？
+description: 区分 Python 缓冲、Linux 页缓存和设备缓存。用跨页读取观察预读，再追踪脏页怎样进入写回。
 kind: lesson
 part: 1
 number: 3
-minutes: 7
+minutes: 13
+lab:
+  terms: 页缓存 缓存命中 预读 fincore read_bytes posix_fadvise
+  file: 03-cache.py
+  label: 页缓存与预读
+  question: 两次跨页取 8 字节，实际读入多少？
+trace:
+  name: 页缓存的两种工作
+  views:
+  - id: read
+    label: 未命中回填
+    title: 目标页缺失，第二次读复用第一次的结果
+    actors: [读者, 页缓存, 文件系统, 块设备]
+    steps:
+    - [0, 1, ctl, 按偏移请求 8 字节, 读者从页边界前两字节开始，请求跨过两页。没有 Python 预取缓冲。]
+    - [1, 1, ctl, 查找并准备缺失页, 这里假定相应页都缺失。若另一线程正在填充，可等待现有请求。]
+    - [1, 2, ctl, 请求填充内容, 文件系统按文件映射准备读取。相邻页可能随着预读一同被请求。]
+    - [2, 3, ctl, 读取对应区段, 图中省略块层的拆分和合并，空洞等无需设备读取的情况另行处理。]
+    - [3, 1, data, 把内容填入内存, 箭头表示数据目的地，完成通知仍经驱动与文件系统传回。可用范围被标记就绪。]
+    - [1, 0, ok, 仅交回所需字节, 应用只拿到 8 字节。其余数据仍可缓存在内存中。]
+    - [0, 1, ctl, 再次请求同一区间, 这里使用 pread 指定相同偏移。普通 read 若不重置位置，会继续往后读。]
+    - [1, 0, ok, 从现有缓存返回, 页仍有效且没有被回收时，无须再次为这些字节访问设备。]
+  - id: write
+    label: 脏页写回
+    title: 成功写入和后台写回是两件事
+    actors: [写者, 页缓存, 文件系统, 块设备]
+    steps:
+    - [0, 1, data, 复制修改字节, 图按职责简化。写入经过 VFS 和文件系统，部分覆盖有时要先取得旧内容。]
+    - [1, 1, ctl, 标记需要写回, 后端内容有待更新。此时若继续改同一页，若干修改有机会合并。]
+    - [1, 0, ok, 缓冲写可以返回, 样例没有同步写标志。成功返回并不意味着已经执行设备持久化请求。]
+    - [2, 1, ctl, 挑选待写范围, 后台任务或同步请求触发写回。读取这些页的任务可能仍可使用缓存。]
+    - [2, 3, data, 按映射提交待写数据, 文件系统组织内存范围和设备地址交给下层。写回进行中可发生新的修改。]
+    - [3, 2, ok, 报告这批 I/O 完成, 普通写完成与掉电保护的边界可能不同。写回错误还需要向同步调用等路径传播。]
+    - [2, 1, ctl, 结束本次写回, 成功且没有后续修改时，相关页可以成为干净缓存。若又被写脏，仍需后续处理。]
 ---
 
-# 第二次读数据，为什么更快？
+# 读 8 字节，为什么页缓存多了 4 页？
 
 同一段 `pandas.read_csv()`，第一次跑了 12 秒，第二次只用了 7 秒。你关掉 notebook，又启动一次，仍然接近 7 秒。一个合理的猜测是，**缓存活在 Python 进程之外**。但仅凭耗时还不能确定是哪一层缓存。
 
@@ -15,19 +48,104 @@ minutes: 7
 
 对本地普通文件，Linux 可以把一部分文件内容保留在内存里，按文件和文件中的偏移范围来找。你可以先把它想成全机共享、由内核管理的字典，键近似于 `(文件对象, 页索引)`，值是相应字节。实际内核可以用包含多个页的 folio 管理缓存，并处理并发和回收。
 
-<figure class="flow">
-  <ol>
-    <li><strong>read 请求</strong><span>偏移与长度</span></li>
-    <li><strong>查页缓存</strong><span>命中则复制</span></li>
-    <li><strong>未命中</strong><span>文件系统发 I/O</span></li>
-    <li><strong>填充并返回</strong><span>交给用户缓冲</span></li>
-  </ol>
-  <figcaption>普通缓冲读取的一条路径。命中时不用为这段数据请求设备。</figcaption>
-</figure>
+用 Python 字典打比方有一个容易误解的地方。缓存跟随内核里的文件映射，普通文件可近似理解成 `(同一个 inode 的映射, 页索引)`。两次 `open()` 得到不同的 Python 对象，仍可命中同一份内核数据。反过来，新文件替换了同一路径以后，新旧读者可能已经不共享这份缓存。
 
-假定页大小为 4 KiB。读取从第 4094 字节偏移开始、长度为 8 的一段内容，会跨越两页。即使你只要一个浮点数，底层也可能读进更多数据。页大小可用 `os.sysconf("SC_PAGE_SIZE")` 查看，不要假定每台机器都是 4096。
+## 一次跨页读取 { #boundary }
 
-**干净页**已有对应后端内容，内存紧张时可以直接回收，未来再读。**脏页**保存了尚未写回的修改，通常需要先完成写回才能回收。Linux 会利用空闲内存做缓存。因此 `free -h` 里空闲内存很少时，先看 `available`、交换活动与实际缺页压力。
+假设页大小为 4096 字节，想从偏移 4094 取 8 字节。第一段只剩下 4094 和 4095 两个位置，另外 6 字节落入下一页。正好够一个 64 位浮点数，却至少涉及两个普通页的范围。
+
+<div data-page-range></div>
+
+非空范围的第一页是 `offset // page_size`，最后一页是 `(offset + length - 1) // page_size`。减 1 是为了避免把恰好结束在页边界的请求算到下一页。页大小用 `os.sysconf("SC_PAGE_SIZE")` 获取。
+
+### 请求从哪条路返回 { #fill }
+
+把“有没有页”和“页里的目标数据是否有效”分开。另一个线程可能已为同一页发起读取，当前读者可以等待它完成。若目标范围已经就绪，直接把需要的字节交给应用即可。若缺少内容，读路径需和文件系统配合填充。
+
+<div data-linux-trace></div>
+
+## 动手验证 · 同一个偏移读两遍 { #lab }
+
+准备 8 MiB 普通文件并完成文件同步。只对自己的文件提出 `POSIX_FADV_DONTNEED` 建议，再从一个页边界前两字节开始，连续两次读取同一段。这个建议不保证回收成功。实验不清除系统缓存。
+
+如果有 `fincore`，脚本还能观察这份文件当前有多少页驻留在内存。计数采样放在目标读操作的前后，查询驻留情况在计数窗口之外。未安装工具或环境没有相应统计时，用 `?` 标出缺失项。
+
+<div data-linux-download></div>
+
+```python
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+def resident(path):
+    if not shutil.which("fincore"):
+        return "?"
+    cmd = ["fincore", "-n", "-o", "PAGES", str(path)]
+    run = subprocess.run(cmd, capture_output=True, text=True)
+    return run.stdout.strip() if run.returncode == 0 else "?"
+
+def disk_read():
+    try:
+        fields = dict(s.split(":") for s in Path("/proc/self/io").read_text().splitlines())
+        return int(fields["read_bytes"])
+    except (OSError, KeyError):
+        return None
+
+page = os.sysconf("SC_PAGE_SIZE")
+print("页大小", page)
+with tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR") or "/tmp") as d:
+    path = Path(d) / "features.bin"
+    with path.open("w+b") as f:
+        f.write(b"x" * (8 * 1024**2))
+        f.flush()
+        fd = f.fileno()
+        os.fsync(fd)
+        print("刚写完的驻留页", resident(path))
+        try:
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        except (AttributeError, OSError):
+            print("系统未接受回收建议")
+        print("建议回收后", resident(path))
+        for i in (1, 2):
+            before = disk_read()
+            data = os.pread(fd, 8, page - 2)
+            after = disk_read()
+            delta = after - before if None not in (before, after) else "?"
+            print(i, "返回", len(data), "存储读取", delta, "驻留页", resident(path))
+```
+
+这次 WSL 2、ext4、4 KiB 页的结果如下。
+
+```text
+页大小 4096
+刚写完的驻留页 2048
+建议回收后 0
+1 返回 8 存储读取 16384 驻留页 4
+2 返回 8 存储读取 0 驻留页 4
+```
+
+先算一遍。`8 MiB ÷ 4 KiB = 2048`，文件最初全部驻留。第一次应用只收到 8 字节，需要两页里的部分数据，进程的 `read_bytes` 却增加了 16 KiB，文件里有 4 页驻留。结果与内核额外读入相邻范围相符。仅凭总页数还无法指出是哪 4 页，也不能把 4 页当成所有内核的固定预读窗口。
+
+第二次仍然取 8 字节，存储读取增量为 0。**相同内容、相同请求、驻留未减少、存储读取下降**，比只报两次用时更能支持缓存命中的解释。即使 `read_bytes` 增加，也看不到数据最终来自 SSD 闪存、控制器缓存还是宿主机内存。
+
+**换一个变量。** 把 `page - 2` 改为 `page - 8`。这次请求刚好在页末结束，所需范围缩为一页。如果存储读取量没有变，说明请求覆盖的页数和底层取回的页数可以不同。若两次都为 0，先检查“建议回收后”是否仍有驻留页，以及实验目录是否位于 `tmpfs`。
+
+## 脏页怎样变回干净页 { #writeback }
+
+假设训练循环每秒覆盖同一文件页 50 次。只要中间没有同步边界，内核有机会把多次更新合并到较少的写回中。节省冗余写入的代价是，最近的值可能还没有获得持久化保证。
+
+| 观察时刻 | 内核正在处理什么 | 读者能否读到新内容 |
+| --- | --- | --- |
+| 干净且有效 | 缓存与已写回内容一致，可在需要时回收 | 可以 |
+| 已修改，尚未写回 | 标记需要写回的范围 | 后续普通读可以看到修改 |
+| 正在写回 | 对应 I/O 仍在进行，脏标志可能已清 | 可以，具体访问可能等待 |
+| 写回期间再次修改 | 同一范围可能重新标脏 | 还需后续写回才能覆盖新修改 |
+
+后台线程会根据脏数据规模、时间和内存压力安排工作，写入过快时进程也可能被限速。`fsync` 则由应用主动要求在返回前满足同步条件。因此一次普通 `write` 变慢，可能是在替早先积累的脏数据等候。
+
+在另一个终端运行 `grep -E '^(Dirty|Writeback):' /proc/meminfo` 可以看全机的大致状态。这两个瞬时值都不单独归某个文件，采样到 0 也不能证明某行训练记录已经持久化。要看数据是在哪个阶段交给设备的，用[四阶段实验](observe.md#lab)更合适。
 
 ## 顺序扫描为什么容易占便宜 { #readahead }
 
@@ -78,3 +196,7 @@ NumPy 的 `memmap` 把这种访问包装为数组视图。对于有 `.npy` 文�
 - [Linux Page Cache](https://docs.kernel.org/mm/page_cache.html)概括普通读取、写入和内存映射的共同缓存。
 - [mmap(2)](https://man7.org/linux/man-pages/man2/mmap.2.html)说明共享与私有映射、信号和文件长度的约束。
 - [NumPy memmap](https://numpy.org/doc/stable/reference/generated/numpy.memmap.html)说明数组映射模式与偏移单位。
+
+- [内核预读接口](https://docs.kernel.org/core-api/mm-api.html#readahead)与 [VFS 的写回接口](https://docs.kernel.org/filesystems/vfs.html)解释有效页、预读和脏页状态。
+- [posix_fadvise(2)](https://man7.org/linux/man-pages/man2/posix_fadvise.2.html)、[fincore(1)](https://man7.org/linux/man-pages/man1/fincore.1.html)和 [proc_pid_io(5)](https://man7.org/linux/man-pages/man5/proc_pid_io.5.html)说明回收建议、驻留计数和进程 I/O 计量。
+- [Linux 虚拟内存文档](https://docs.kernel.org/admin-guide/sysctl/vm.html)说明后台写回和写入限速的触发条件。

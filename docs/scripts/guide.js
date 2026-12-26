@@ -174,7 +174,7 @@
     const heads = toc.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
     const progress = $('.read-progress');
     const topLink = $('.float-top');
-    const interactive = $$('.prose .diagram, .prose .model');
+    const interactive = $$('.prose .diagram, .prose .model, .prose .io-widget, .prose .io-download');
     let current = -2;
     let requested = false;
     const update = () => {
@@ -327,6 +327,18 @@
           t:normalize(title),p:normalize(trail),body:normalize(text+' '+aliases)});
       }
     }
+    const linuxIndex = $('#linux-search');
+    for (const el of linuxIndex?.content.children || []) {
+      const {label, file, link, mode, terms} = el.dataset;
+      const title = label + (file ? ' · 实验' : mode ? ' · 流程图' : '');
+      const text = el.textContent.trim();
+      const trail = 'Linux 存储栈 / ' + (file ? '实验' : '图解');
+      const aliases = file ? file + ' 动手验证 ' + terms :
+        (mode === 'write' ? '写入流程 写流程 写路径' : mode ? '读取流程 读流程 读路径' : '流程图 时序图');
+      entries.push({title,text,trail,location:link,level:3,lab:!!file,
+        view:mode ? (mode === 'write' ? 'write' : 'read') : undefined,
+        t:normalize(title),p:normalize(trail),body:normalize(text + ' ' + aliases)});
+    }
     return entries;
   }
   function openSearch() {
@@ -363,7 +375,8 @@
   async function render() {
     const turn = ++generation;
     const term = normalize(query.value).replace(/\braid(?=\d)/g, 'raid ')
-      .replace(/([a-z\d])(架构图|结构图|读写流程|读(?:取)?流程|写(?:入)?流程|时序图|读路径|写路径)/g, '$1 $2');
+      .replace(/([a-z\d])(架构图|结构图|读写流程|读(?:取)?流程|写(?:入)?流程|时序图|读路径|写路径)/g, '$1 $2')
+      .replace(/(\S)(实验|动手验证)$/, '$1 $2');
     const view = /架构图|结构图|读写流程/.test(term) ? 'map' :
       /读(?:取)?流程|读路径/.test(term) ? 'read' :
       /写(?:入)?流程|写路径/.test(term) ? 'write' : null;
@@ -385,6 +398,7 @@
       let score = (t === term ? 250 : t.includes(term) ? 70 : 0) + (level === 1 ? 12 : 0);
       if (intro) score += 74;
       if (view && entry.view === view) score += 135;
+      if (entry.lab && /实验|动手验证|\.py$/.test(term)) score += 95;
       if (body.includes(term)) score += words.length > 1 ? 64 : 5;
       if (entry.location.startsWith('reading/#')) score -= 22;
       if (entry.location.endsWith('#sources')) score -= 10;
