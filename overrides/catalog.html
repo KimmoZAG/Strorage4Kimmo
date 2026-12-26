@@ -1,0 +1,38 @@
+<div class="wrap catalog">
+  <div class="crumbs"><a href="{{ base_url }}/">首页</a>{{ ui.icon("chevron-right") }}{% if part %}<a href="{{ 'contents/' | url }}">全部章节</a>{{ ui.icon("chevron-right") }}{% endif %}<span>{{ title }}</span></div>
+  <div class="cat-top">
+    <div>
+      {% if part %}<div class="eyebrow"><span></span>{{ "Part " ~ ui.number(part) if part < 4 else "Storage Labs" }}</div>{% endif %}
+      {{ page.content }}
+      {% if part %}<a class="btn primary" href="{{ group.children[1].url | url }}" data-continue="{{ group.children[0].url }}"><span>{{ "开始阅读" if part < 4 else "开始实验" }}</span>{{ ui.icon("arrow-right") }}</a>{% endif %}
+    </div>
+    {% if part and part < 4 %}<img src="{{ ('images/' ~ ['linux','hardware','architecture'][part-1] ~ '.webp') | url }}" alt="" width="220" height="220">{% endif %}
+  </div>
+  {% if not part %}
+  <div class="filters" role="group" aria-label="筛选阅读状态">
+    <button type="button" data-filter="all" aria-pressed="true">全部</button>
+    <button type="button" data-filter="saved" aria-pressed="false">{{ui.icon("bookmark")}}已收藏</button>
+    <button type="button" data-filter="done" aria-pressed="false">{{ui.icon("circle-check")}}已读完</button>
+    <button type="button" data-filter="unread" aria-pressed="false">未读完</button>
+    <span role="status" data-tally></span>
+  </div>
+  {% endif %}
+  {% for chapter in nav.items[1:5] %}
+    {% if not part or part == loop.index %}
+    <section class="cat-group" data-group>
+      <div class="section-title">
+        {% if not part %}<h2><a href="{{ ui.link(chapter) }}">{{ chapter.children[0].meta.title }}{{ ui.icon("arrow-up-right") }}</a></h2>{% else %}<h2>{{ "章节目录" if part < 4 else "实验目录" }}</h2>{% endif %}
+        <span class="stats" data-count>{{ chapter.children | length - 1 }} {{ "篇文章" if loop.index < 4 else "个实验" }}</span>
+      </div>
+      {{ ui.list(chapter,not part) }}
+    </section>
+    {% endif %}
+  {% endfor %}
+  <p class="empty" hidden>还没有匹配的章节。试试其他筛选条件。</p>
+  {% if part %}
+    <div class="cat-links">
+      <a href="{{ 'contents/' | url }}">{{ ui.icon("list") }}全部章节</a>
+      <a href="{{ ui.link(nav.items[part+1]) }}">{{ nav.items[part+1].title }}{{ ui.icon("arrow-right") }}</a>
+    </div>
+  {% endif %}
+</div>

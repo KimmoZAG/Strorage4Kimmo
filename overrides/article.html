@@ -1,0 +1,37 @@
+<div class="wrap reader{% if kind == 'resource' %} reference{% endif %}">
+  {% if part %}<aside class="side">{{ ui.side(group) }}</aside>{% endif %}
+  <div class="read-core">
+    <div class="crumbs">
+      <a href="{{ base_url }}/">首页</a>{{ ui.icon("chevron-right") }}
+      {% if part %}<a href="{{ ui.link(group) }}">{{ group.title }}</a>{{ ui.icon("chevron-right") }}<span>{{ "第 " ~ page.meta.number ~ " 篇" if part < 4 else "实验 " ~ page.meta.number }}</span>{% else %}<span>{{ title }}</span>{% endif %}
+      <div class="read-tools">
+        {% if part %}<button class="plain chapter-button" data-open-chapters aria-label="章节目录" title="章节目录">{{ ui.icon("list") }}</button>{% endif %}
+        <button class="plain" data-font title="调整字号" aria-label="调整字号">Aa</button>
+        {% if part %}<button class="plain" data-bookmark aria-pressed="false" aria-label="收藏本篇" title="收藏本篇">{{ ui.icon("bookmark") }}</button>{% endif %}
+        <button class="plain focus-mode" data-focus aria-label="专注阅读" title="专注阅读" aria-pressed="false">{{ ui.icon("maximize") }}{{ui.icon("minimize")}}</button>
+      </div>
+    </div>
+    {% if part %}<div class="article-label"><span>{{ "Part " ~ ui.number(part) if part < 4 else "Lab " ~ ui.number(page.meta.number) }}</span><i></i>{{ ui.icon("clock") }}约 {{ page.meta.minutes }} 分钟</div>{% endif %}
+    <article class="prose">{{ page.content }}</article>
+    {% if part %}
+      <button class="btn secondary finished" data-finish aria-pressed="false">{{ ui.icon("circle-check") }}<span>标记为已读</span></button>
+      <div class="pager">
+        {% for prev, dest in [(true, page.previous_page),(false, page.next_page)] %}
+          {% if dest %}<a href="{{ dest.url | url }}"><small>{% if prev %}{{ui.icon("arrow-left")}} 上一页{% else %}下一页 {{ui.icon("arrow-right")}}{% endif %}</small>{{dest.title}}</a>{% endif %}
+        {% endfor %}
+      </div>
+      <dialog class="mobile-menu chapters" id="chapters" aria-label="本专题目录">
+        <div class="dialog-title">章节目录<button type="button" class="plain" data-close aria-label="关闭">{{ui.icon("x")}}</button></div>
+        {{ ui.side(group) }}
+      </dialog>
+    {% endif %}
+  </div>
+  <aside class="outline">
+    <nav aria-label="本页目录">
+      <div>本页目录</div>
+      {% for heading in page.toc %}{% for h in heading.children %}<a href="{{ h.url }}">{{ h.title | striptags }}</a>{% endfor %}{% endfor %}
+      <a class="to-top" href="#main">{{ui.icon("arrow-up")}}回到顶部</a>
+    </nav>
+  </aside>
+  <a class="float-top" aria-label="回到顶部" href="#main">{{ui.icon("arrow-up")}}</a>
+</div>

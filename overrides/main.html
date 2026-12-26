@@ -1,0 +1,88 @@
+{%- import "ui.html" as ui with context -%}
+{%- set kind = page.meta.kind if page and page.meta else "error" -%}
+{%- set part = page.meta.part if kind in ["lesson", "section"] else 0 -%}
+{%- set group = nav.items[part] -%}
+{%- set title = page.meta.title if kind != "error" else "找不到这一页" -%}
+{%- set summary = page.meta.description if page and page.meta and page.meta.description else config.site_description -%}
+<!doctype html>
+<html lang="zh-CN" class="no-js" data-base="{{ base_url }}" data-path="{{ page.url }}" data-kind="{{ kind }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% if kind != "home" %}{{ title | e }} · {% endif %}{{ config.site_name }}</title>
+  <meta name="description" content="{{ summary | e }}">
+  <!-- Lucide and Feather icons. Notices in notices/lucide.txt. Font Awesome by Fonticons, Inc. (CC BY 4.0), notices/fontawesome.txt. -->
+  <meta name="generator" content="{{ generator }}">
+  <meta name="theme-color" content="#fbfbf8">
+  <meta property="og:title" content="{{ title | e }}">
+  <meta property="og:description" content="{{ summary | e }}">
+  <meta property="og:image" content="{{ config.site_url }}images/hero.webp">
+  <meta property="og:type" content="{{ 'article' if kind == 'lesson' else 'website' }}">
+  {% if page.canonical_url %}<link rel="canonical" href="{{ page.canonical_url }}">{% endif %}
+  <link rel="icon" href="{{ 'images/mark.svg' | url }}" type="image/svg+xml">
+  <script>
+    document.documentElement.className = 'js';
+    try {
+      const theme = localStorage.getItem('storage:theme');
+      if (theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="{{ 'styles/guide.css' | url }}">
+  {% if kind in ["resource","lesson"] %}<link rel="stylesheet" href="{{ 'styles/reading.css' | url }}">{% endif %}
+  <script src="{{ 'scripts/guide.js' | url }}" defer></script>
+  {% if kind == "lesson" %}<script src="{{ 'scripts/models.js' | url }}" defer></script>{% endif %}
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="mast">
+    <div class="wrap bar">
+      <a class="brand" href="{{ base_url }}/"><img src="{{ 'images/mark.svg' | url }}" alt="" width="35" height="35">{{ config.site_name }}</a>
+      <nav aria-label="主导航" class="nav-wide">
+      {% for item in nav.items[:6] %}
+        <a href="{{ ui.link(item) }}"{% if item.active %} aria-current="{{ 'true' if item.children else 'page' }}"{% endif %}>{{ item.title }}</a>
+      {% endfor %}
+      </nav>
+      <div class="utilities">
+        <button type="button" class="find" aria-label="搜索手册" aria-keyshortcuts="/ Control+k Meta+k" aria-haspopup="dialog" data-search>{{ ui.icon("search") }}<span>搜索手册</span><kbd aria-hidden="true">/</kbd></button>
+        <button type="button" class="plain theme" data-theme-toggle title="切换明暗主题" aria-label="切换明暗主题">{{ ui.icon("moon") }}{{ ui.icon("sun") }}</button>
+        <a class="plain git" href="{{ config.repo_url }}" title="GitHub 仓库" aria-label="GitHub 仓库">{{ ui.icon("github") }}</a>
+        <button type="button" class="plain burger" data-menu aria-label="打开导航" aria-haspopup="dialog">{{ ui.icon("menu") }}</button>
+      </div>
+    </div>
+    {% if kind in ["resource","lesson"] %}<div class="read-progress"></div>{% endif %}
+  </header>
+  <dialog class="mobile-menu" id="menu" aria-label="网站导航">
+    <div class="dialog-title">导航<button type="button" class="plain" data-close aria-label="关闭导航">{{ ui.icon("x") }}</button></div>
+    <nav aria-label="移动导航">
+      {% for item in nav.items %}<a href="{{ ui.link(item) }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.title }}{{ ui.icon("chevron-right") }}</a>{% endfor %}
+      <a href="{{ config.repo_url }}">GitHub 仓库{{ ui.icon("external-link") }}</a>
+    </nav>
+  </dialog>
+  <dialog class="finder" id="search" aria-label="搜索手册">
+    <div class="search-field">{{ ui.icon("search") }}<input type="search" placeholder="搜索章节、术语或命令…" autocomplete="off" aria-label="关键词" enterkeyhint="search" id="query" maxlength="120"><button type="button" data-close aria-label="关闭搜索">关闭</button></div>
+    <div class="search-body">
+      <div id="suggest"><h2>试试这些关键词</h2>
+        {% for word in ["页缓存","fsync","SSD","RAID","Ceph","Parquet"] %}<button type="button" data-term="{{word}}">{{word}}</button>{% endfor %}
+      </div>
+      <div class="search-status" role="status"></div>
+      <div id="results"></div>
+    </div>
+    <div class="finder-keys"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
+  </dialog>
+  <main id="main" tabindex="-1">
+    {% if kind == "home" %}{% include "home.html" %}
+    {% elif kind in ["section","contents"] %}{% include "catalog.html" %}
+    {% elif kind == "error" %}
+      <div class="wrap notfound"><span class="eyebrow">404</span><h1>找不到这一页</h1><p>这个地址可能已更改。可以在目录中查找相关章节。</p><a class="btn primary" href="{{ 'contents/' | url }}">浏览全部章节{{ui.icon("arrow-right")}}</a></div>
+    {% else %}{% include "article.html" %}{% endif %}
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <span>{{ config.site_name }} <span class="sep">/</span> 由 <a href="https://github.com/zensical/zensical">Zensical</a> 构建</span>
+      <nav aria-label="页脚"><a href="{{ 'contents/' | url }}">全部章节</a><a href="{{ 'reading/' | url }}">延伸阅读</a><a href="{{ config.repo_url }}">GitHub {{ ui.icon("arrow-up-right") }}</a></nav>
+    </div>
+  </footer>
+  <div class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

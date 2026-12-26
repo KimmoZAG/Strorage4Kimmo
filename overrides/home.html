@@ -1,0 +1,46 @@
+<div class="wrap hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span></span>Storage Systems Guide</div>
+    {{ page.content }}
+    <div class="actions">
+      <a class="btn primary" id="start" href="{{ 'linux/io-path/' | url }}"><span>开始阅读</span>{{ ui.icon("arrow-right") }}</a>
+      <a class="btn secondary" href="{{ 'contents/' | url }}">{{ ui.icon("book-open") }}全部章节</a>
+    </div>
+    <a class="resume" hidden></a>
+  </div>
+  <figure class="hardware-figure">
+    <div class="paper-grid"></div>
+    <img src="{{ 'images/hero.webp' | url }}" width="1344" height="896" alt="机械硬盘的分解插画，盘片悬在主轴和读写磁头上方" fetchpriority="high">
+    <a class="fig-link" href="{{ 'hardware/hdd/' | url }}"><span>Fig. 01</span> 机械硬盘 {{ ui.icon("arrow-up-right") }}</a>
+  </figure>
+</div>
+<section class="wrap tracks" aria-labelledby="tracks">
+  <div class="section-title"><h2 id="tracks">阅读路线</h2><span class="stats">3 个专题 <b>·</b> {{ nav.items[1].children|length + nav.items[2].children|length + nav.items[3].children|length - 3 }} 篇文章</span></div>
+  <div class="track-list">
+    {% for item in nav.items[1:4] %}
+    <a class="track part-{{ loop.index }}" href="{{ ui.link(item) }}">
+      <div class="track-body">
+        <span class="part">Part {{ ui.number(loop.index) }}</span>
+        <h3>{{ item.children[0].meta.title }}</h3>
+        <span class="track-count">{{item.children|length - 1}} 篇文章 {{ ui.icon("arrow-right") }}</span>
+      </div>
+      <img src="{{ ('images/' ~ ['linux','hardware','architecture'][loop.index0] ~ '.webp') | url }}" alt="" width="440" height="440">
+    </a>
+    {% endfor %}
+  </div>
+</section>
+<section class="wrap home-more" aria-label="实验与参考资料">
+  <div>
+    <div class="section-title"><h2>动手实验</h2><a href="{{ 'labs/' | url }}">全部实验 {{ ui.icon("arrow-right") }}</a></div>
+    <div class="lab-list">
+    {% for lab in nav.items[4].children[1:4] %}
+      <a href="{{ ui.link(lab) }}"><span class="lab-symbol">{{ui.icon("square-terminal")}}</span><span>{{ lab.meta.title }}</span><span class="duration">{{lab.meta.minutes}} 分钟</span>{{ ui.icon("arrow-up-right") }}</a>
+    {% endfor %}
+    </div>
+  </div>
+  <div class="resources">
+    <div class="section-title"><h2>阅读工具</h2></div>
+    <a href="{{ 'glossary/' | url }}">{{ ui.icon("book-open-text") }}<span>术语表<small>按中英文检索常用概念与缩写</small></span>{{ui.icon("arrow-up-right")}}</a>
+    <a href="{{ 'reading/' | url }}">{{ ui.icon("library-big") }}<span>延伸阅读<small>精选论文、手册与技术文档</small></span>{{ui.icon("arrow-up-right")}}</a>
+  </div>
+</section>

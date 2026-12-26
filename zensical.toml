@@ -1,0 +1,79 @@
+[project]
+site_name = "存储系统手册"
+site_url = "https://kimmozag.github.io/Strorage4Kimmo/"
+site_description = "从一行 Python 代码出发，读懂 Linux 存储栈、硬件与经典存储系统的架构设计。"
+repo_url = "https://github.com/KimmoZAG/Strorage4Kimmo"
+site_author = "KimmoZAG"
+nav = [
+  { "首页" = "index.md" },
+  { "Linux 存储" = [
+    { "Linux 存储" = "linux/index.md" },
+    { "一次写入的旅程" = "linux/io-path.md" },
+    { "路径、inode 与文件描述符" = "linux/files.md" },
+    { "页缓存与 mmap" = "linux/cache.md" },
+    { "原子替换与持久化" = "linux/durability.md" },
+    { "文件系统与日志" = "linux/filesystem.md" },
+    { "挂载点到块设备" = "linux/blocks.md" },
+    { "直接 I/O 与异步 I/O" = "linux/async.md" },
+    { "I/O 性能排查" = "linux/observe.md" },
+  ] },
+  { "存储硬件" = [
+    { "存储硬件" = "hardware/index.md" },
+    { "延迟、IOPS 与带宽" = "hardware/metrics.md" },
+    { "机械硬盘与寻道" = "hardware/hdd.md" },
+    { "闪存、FTL 与垃圾回收" = "hardware/ssd.md" },
+    { "SATA、PCIe 与 NVMe" = "hardware/nvme.md" },
+    { "RAID 与冗余" = "hardware/raid.md" },
+    { "寿命、掉电保护与健康度" = "hardware/endurance.md" },
+    { "设计一次公平的测试" = "hardware/benchmark.md" },
+  ] },
+  { "系统架构" = [
+    { "系统架构" = "systems/index.md" },
+    { "块、文件与对象" = "systems/interfaces.md" },
+    { "SQLite 与预写日志" = "systems/wal.md" },
+    { "B+ 树与 LSM 树" = "systems/engines.md" },
+    { "分片与热点" = "systems/partition.md" },
+    { "Dynamo 与副本一致性" = "systems/dynamo.md" },
+    { "Raft 共识" = "systems/raft.md" },
+    { "GFS 与 HDFS" = "systems/gfs.md" },
+    { "Ceph 与 CRUSH" = "systems/ceph.md" },
+    { "S3 与对象发布" = "systems/objects.md" },
+    { "Bigtable 与 HBase" = "systems/bigtable.md" },
+    { "Spanner 与跨分片事务" = "systems/spanner.md" },
+    { "Parquet 与 Iceberg" = "systems/parquet.md" },
+    { "训练数据平台案例" = "systems/design.md" },
+  ] },
+  { "动手实验" = [
+    { "动手实验" = "labs/index.md" },
+    { "追踪一次写入" = "labs/trace.md" },
+    { "观察页缓存" = "labs/cache.md" },
+    { "中断检查点写入" = "labs/publish.md" },
+    { "复现 SQLite 快照" = "labs/sqlite.md" },
+    { "测量 Parquet 读取量" = "labs/parquet.md" },
+  ] },
+  { "术语表" = "glossary.md" },
+  { "全部章节" = "contents.md" },
+  { "延伸阅读" = "reading.md" },
+]
+
+[project.theme]
+custom_dir = "overrides"
+language = "zh"
+font = false
+favicon = "images/mark.svg"
+features = ["navigation.indexes"]
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+def_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = false
+toc.toc_depth = 3
+pymdownx.details = {}
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.highlight.use_pygments = true
+pymdownx.superfences = {}
+pymdownx.inlinehilite = {}
+pymdownx.mark = {}

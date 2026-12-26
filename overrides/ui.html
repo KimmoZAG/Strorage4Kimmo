@@ -1,0 +1,38 @@
+{% macro icon(name) -%}
+<span class="ic i-{{ name }}" aria-hidden="true">{% if name == "github" %}{% include ".icons/fontawesome/brands/github.svg" %}{% else %}{% include ".icons/lucide/" ~ name ~ ".svg" %}{% endif %}</span>
+{%- endmacro %}
+
+{% macro link(item) -%}
+  {%- if item.children -%}{{ item.children[0].url | url }}
+  {%- elif item.url -%}{{ item.url | url }}
+  {%- else -%}{{ base_url }}/{%- endif -%}
+{%- endmacro %}
+
+{% macro number(i) %}{{ "0" if i < 10 else "" }}{{ i }}{% endmacro %}
+
+{% macro list(chapter,compact=false) %}
+<ol class="lessons{% if compact %} compact{% endif %}">
+{% for lesson in chapter.children[1:] %}
+  <li data-item="{{ lesson.url }}">
+    <a href="{{ lesson.url | url }}">
+      <span class="ordinal">{{ number(loop.index) }}</span>
+      <span class="lesson-title">{{ lesson.meta.title }}{% if not compact %}<small>{{ lesson.meta.description }}</small>{% endif %}</span>
+      <span class="duration">{{ lesson.meta.minutes }} 分钟</span>
+      {{ icon("arrow-right") }}
+    </a>
+  </li>
+{% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro side(chapter) %}
+<nav class="chapter-links" aria-label="章节目录">
+  <a class="side-title" href="{{ link(chapter) }}">{{ chapter.children[0].meta.title }}</a>
+  {% for lesson in chapter.children[1:] %}
+    <a data-item="{{ lesson.url }}" href="{{ link(lesson) }}"{% if lesson.active %} aria-current="page"{% endif %}>
+      <span class="ordinal">{{ number(loop.index) }}</span><span>{{ lesson.title }}</span>
+    </a>
+  {% endfor %}
+  <a class="side-end" href="{{ 'contents/' | url }}">{{ icon("list") }}全部章节</a>
+</nav>
+{% endmacro %}

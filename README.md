@@ -1,0 +1,48 @@
+# 存储系统手册 · Strorage4Kimmo
+
+[在线阅读](https://kimmozag.github.io/Strorage4Kimmo/) · [全部章节](https://kimmozag.github.io/Strorage4Kimmo/contents/) · [五个实验](https://kimmozag.github.io/Strorage4Kimmo/labs/) · [Jupyter Notebook](docs/examples/storage-labs.ipynb)
+
+一本面向 Python 与数据分析读者的中文存储手册。以训练数据、检查点与特征查询为例，从 Linux 本地文件读写一直讲到分布式存储和分析表格式。阅读只需浏览器，无需安装内核开发环境。
+
+| 专题 | 入口 | 内容 |
+| --- | --- | --- |
+| Linux 存储栈 | [8 篇](https://kimmozag.github.io/Strorage4Kimmo/linux/) | 文件描述符、页缓存、持久化、文件系统、块层、异步 I/O 与排查 |
+| 存储硬件 | [7 篇](https://kimmozag.github.io/Strorage4Kimmo/hardware/) | 性能度量、机械硬盘、SSD、NVMe、RAID、寿命与 fio |
+| 系统架构 | [13 篇](https://kimmozag.github.io/Strorage4Kimmo/systems/) | SQLite、RocksDB、Dynamo、Raft、HDFS、Ceph、S3、Bigtable、Spanner、Iceberg |
+| 动手实验 | [5 个](https://kimmozag.github.io/Strorage4Kimmo/labs/) | Python 缓冲、页缓存、进程中断、WAL 快照和 Parquet 列裁剪 |
+
+在页面按 `/` 或 `Ctrl/⌘ + K` 搜索中文术语、英文缩写与命令。收藏、阅读位置、已读状态、主题与字号保存在当前浏览器，可在“全部章节”中筛选。站点没有账号、分析脚本或云端进度同步。
+
+## 预览与构建
+
+采用 [Zensical](https://github.com/zensical/zensical) 生成静态 HTML、导航、目录、站点地图和 `search.json`。自定义界面在 `overrides/`，样式与交互脚本在 `docs/styles/`、`docs/scripts/`。无需前端打包工具。
+
+建议使用 Python 3.12。以下命令适用于 Linux、WSL 或 macOS。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+zensical serve
+```
+
+Windows PowerShell 中可以用 `py -3.12 -m venv .venv` 创建虚拟环境，再运行 `.\.venv\Scripts\Activate.ps1`。按终端输出的本地网址预览。请通过 HTTP 服务访问页面，搜索需要读取同目录下的索引。
+
+```bash
+python scripts/lab_assets.py --check
+zensical build --clean --strict
+python scripts/check_site.py
+```
+
+静态产物在 `site/`。校验会检查页面、锚点、资源、规范网址、搜索位置和实验下载文件。图示为教学模型，延迟计算器不会访问设备。案例里的假设数值与 Linux 实验实测样本已分别注明。
+
+## 内容维护
+
+- 修改 `docs/` 中的 Markdown。新增章节时更新 `zensical.toml` 中的导航和文章头部的 `part`、`number`、`minutes`。专题入口依据导航顺序生成。
+- 实验以 `docs/labs/` 里的 Markdown 为单一来源。修改实验后运行 `python scripts/lab_assets.py`，将更新后的五份脚本和 Notebook 同时提交。
+- 实验一到四使用 Linux 和 Python 标准库，系统调用跟踪使用 `strace`。实验五另外需要 NumPy 和 PyArrow。硬件专题中的 fio 示例另需 Flexible I/O Tester 和支持直接读取的文件系统。
+- 图片为本项目生成的教学插画。[Lucide / Feather 图标声明](docs/notices/lucide.txt)与 [Font Awesome 图标声明](docs/notices/fontawesome.txt)随站点发布。各章附原始论文和官方文档链接。
+
+## GitHub Pages
+
+仓库 Pages 来源为 GitHub Actions。推送到 `main` 后，[构建工作流](.github/workflows/docs.yml)先检查下载文件、严格构建并验证站内链接，再上传 `site/` 并部署。拉取请求仅执行检查。若更改仓库名或部署域名，请同步更新 `zensical.toml` 的 `site_url` 和 `repo_url`、重新生成实验附件并修改这里的入口链接。
