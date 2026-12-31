@@ -38,6 +38,7 @@ jobs:
           python scripts/check_stack.py
           node --check docs/scripts/guide.js
           node --check docs/scripts/linux.js
+          node --check docs/scripts/learning.js
           node --check docs/scripts/stack.js
           node --check scripts/export_stack.cjs
           node --check docs/scripts/models.js

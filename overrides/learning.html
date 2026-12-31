@@ -1,0 +1,56 @@
+{% import "ui.html" as ui with context %}
+{# The first pass deliberately uses just two Python processes, one kernel and a disk. #}
+{% macro figure() %}
+<figure class="first-figure" aria-labelledby="first-caption">
+  <figcaption id="first-caption"><span>一行数据的去向</span><code>30,0.18</code></figcaption>
+  <div class="first-pair">
+    <div class="first-program"><strong>训练脚本</strong><small>先攒在自己的内存</small></div>
+    <div class="first-program"><strong>画图脚本</strong><small>打开同一份文件</small></div>
+    <div class="first-arrow">{{ ui.icon("arrow-down") }}交出新内容</div>
+    <div class="first-arrow">{{ ui.icon("arrow-up") }}读到新内容</div>
+  </div>
+  <div class="first-kernel"><strong>Linux 管理的文件内容</strong><small>内存里留一份，两个脚本都能用</small></div>
+  <div class="first-pair">
+    <div class="first-arrow">{{ ui.icon("arrow-down") }}需要保存</div>
+    <div class="first-arrow">{{ ui.icon("arrow-up") }}内存里没有</div>
+  </div>
+  <div class="first-device"><strong>{{ ui.icon("hard-drive") }}存储设备</strong><small>按块读写，长期保存</small></div>
+  <p>先沿左边往下看，再沿右边往上看。两个脚本通过 Linux 的内存就能交换数据。</p>
+  <a href="#architecture">查看完整架构图 {{ ui.icon("arrow-down") }}</a>
+</figure>
+{% endmacro %}
+
+{% macro recall() %}
+<section class="first-recall" aria-label="把三个问题用一次">
+  <h3>把这张图收进一句话</h3>
+  <p>程序看到的是一串连续的文件字节。Linux 可以把它们分散存放、留在内存、攒到一起再写，前提是读者能拿到该读的内容，写者能得到约定的保证。</p>
+  <details>
+    <summary>训练脚本崩溃了，画图脚本还读得到第 30 轮。这就证明它写进磁盘了吗？{{ ui.icon("chevron-down") }}</summary>
+    <p>还不能。先确认读的是同一份文件、同一行。进程崩溃时，Linux 还在运行，内存中的文件内容也可能还在。读到第 30 轮只能说明它对读者可见。要判断断电后能否恢复，还得知道写者有没有成功等到文件同步。</p>
+  </details>
+  <p>能解释上面的现象，第一遍就可以读到这里。遇到新接口时，再问它改变了哪个答案。</p>
+  <nav aria-label="重读三个问题">
+    <a href="#which-file">哪份文件的哪一段？</a><a href="#where-now">数据在哪里？</a><a href="#what-returned">返回保证了什么？</a>
+  </nav>
+</section>
+{% endmacro %}
+
+{% macro questions(section) %}
+<section class="reading-questions" aria-labelledby="questions">
+  <div class="section-title">
+    <h2 id="questions">有疑问时，再挑一篇</h2>
+    <a href="{{ section.children[1].url | url }}" data-continue="{{ section.children[0].url }}"><span>从第一篇读起</span>{{ ui.icon("arrow-right") }}</a>
+  </div>
+  <p>每篇正文只回答一个问题。想验证自己的判断时，再展开代码、实验和实现细节。</p>
+  <div class="question-groups">
+    {% for label, first, last in [("两个脚本怎样共享一个文件",1,5), ("需要读写磁盘时",5,8), ("换成你自己的数据任务",8,10)] %}
+    <div>
+      <h3>{{ label }}</h3>
+      {% for lesson in section.children[first:last] %}
+      <a data-item="{{ lesson.url }}" href="{{ lesson.url | url }}"><span class="ordinal">{{ ui.number(lesson.meta.number) }}</span><span>{{ lesson.title }}</span>{{ ui.icon("chevron-right") }}</a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}

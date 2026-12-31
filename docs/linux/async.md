@@ -1,10 +1,13 @@
 ---
-title: 绕过页缓存和并发提交是两件事
-description: 用同一个用户缓冲试读普通文件与 O_DIRECT，区分缓存、并发度和同步写入语义。
+title: 只取数组的一行，为什么要先读完整个文件？
+description: 从只取一行数据的需求理解 NumPy 和 mmap 的关系，再判断哪些操作改变了等待，哪些改变了缓存。
 kind: lesson
 part: 1
 number: 8
 minutes: 12
+focus_on: where-now
+focus_node: mmap
+more: 试读同一行数组，再比较直接读取和并发提交
 lab:
   terms: O_DIRECT 直接IO 直接读 异步 对齐 preadv
   file: 08-direct.py
@@ -39,11 +42,68 @@ trace:
     - [3, 0, ok, 处理 A 的结果, 两个完成事件分开处理。缓存路径、并发方式和持久化策略可以分别选择。]
 ---
 
-# 绕过页缓存和并发提交是两件事
+# 只取数组的一行，为什么要先读完整个文件？
 
-为了让训练更快，你把读取代码改成 `async def`，还设置了 `buffering=0`。结果数据加载还是一卡一卡。要看懂原因，先把三个常被放在一起的决定分开。
+还是画第 30 轮的结果。原来每轮只记一个损失值，读完整个 `metrics.csv` 也很轻松。现在你还保存了每轮对每个样本的预测值。每轮一行，每列一个样本，整张数值表有几十个 GB。
+
+画图只需要第 30 行。为了拿这一行，值得先把整张表装进 Python 吗？
+
+## 先解决「第 30 行在哪儿」 { #row-location }
+
+普通 CSV 里的数字有长有短。没有额外索引时，你往往需要从头找换行符，才知道第 30 行从哪里开始。
+
+换成每行列数相同、每个数固定占 4 字节、逐行存放的数值数组，就能算出来。为了方便手算，假设缩小到每行只有 1,000 个数。跳过前 29 行，就是从数据区起点向后数 `29 × 1,000 × 4` 字节。
+
+这一步靠的是**数据怎么排**。知道了位置，普通的定点读取也能只取一行。
+
+## 再决定「想怎样拿到这一行」 { #array-access }
+
+如果你更愿意写 `scores[29]`，可以让 Linux 把文件的一段对应到程序可以访问的一段内存。程序访问到哪里，系统再按需准备那里的数据。这种机制叫**文件映射**，接口名是 `mmap`。
+
+在 Python 里，我们常用 NumPy 处理数组。它知道数组的形状和每个数占多大，能把行号换算成字节位置。NumPy 把底层用文件映射取数据的这种数组叫作 `memmap`。看到这两个名字时，可以把它们放在同一次读取里理解。
+
+比如，把这张表保存为 NumPy 自己的 `.npy` 文件。用常见的缩写 `np` 代表 NumPy，`scores = np.load(path, mmap_mode="r")` 就能把它作为只读映射打开。NumPy 读文件头，弄清怎么解释数字。你计算 `scores[29].mean()` 时，才用到这一行的值。Linux 可能直接复用内存中的内容，也可能去设备读取，并顺便多取附近的内容。
+
+> 数组下标决定要哪段数据，文件映射决定程序怎样访问它，页缓存决定这次是否还需要向下取数。
+
+??? question "改成映射以后，如果每轮仍然遍历全表，能省掉所有磁盘读取吗？"
+    不能。遍历全表仍要访问全部内容。映射让你不用事先为整张表准备一份独立的数组副本。实际要从设备取多少，还得看访问顺序和缓存。
+
+还想知道 Python 怎样直接使用文件映射，可以回看[第 3 篇的同一份数据、两种读法](cache.md#mapping)。只想弄清程序为什么慢，下一篇就能用上刚才的判断。
+
+<div data-linux-more></div>
+
+先用一份小数组把两种读法对起来。如果问题是重复缓存，或每次计算都要等下一批数据，再看后面的缓存路径与等待方式。
+
+## 用一张小表看清数组和文件的关系 { #array-demo }
+
+如果已经用过 NumPy，可以跑下面这段。它只在临时目录写入一个小数组。没有安装 NumPy 也可以直接看注释里的结果。这里选 30 行、4 列，为了让数字方便核对。
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import numpy as np
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "scores.npy"
+    np.save(path, np.arange(120, dtype=np.float32).reshape(30, 4))
+
+    ordinary = np.load(path)
+    mapped = np.load(path, mmap_mode="r")
+    print(type(ordinary).__name__, type(mapped).__name__)  # ndarray memmap
+    print(ordinary[29].tolist())  # [116.0, 117.0, 118.0, 119.0]
+    print(mapped[29].tolist())    # [116.0, 117.0, 118.0, 119.0]
+    print(mapped[29].mean())      # 117.5
+    del mapped
+```
+
+`ordinary` 在加载时把数值数据读进普通数组。`mapped` 可以通过文件映射访问数据。第 30 行在数值区内的偏移是 29 × 4 × 4 = 464 字节。`.npy` 前面还有文件头，所以这个数字不能直接当成整个文件的起始偏移。NumPy 会把这一层也处理好。
+
+这段代码用来对照语义，不适合测速。同一个小文件刚刚写过，再用普通方式完整读了一次，很可能已经在页缓存里。切片、类型转换和计算是否产生额外副本，还取决于你接下来做的操作。
 
 ## 三个可以独立选择的维度 { #axes }
+
+刚才换的是应用使用文件的方式。如果再往下看，还有几个可以彼此独立调整的选择。保留还是绕过内核缓存，提交后要不要立刻等结果，写成功要满足怎样的恢复条件，分别解决不同的问题。
 
 | 设计问题 | 典型选项 | 主要影响 |
 | --- | --- | --- |
@@ -65,7 +125,9 @@ Python 的 `open(path, "rb", buffering=0)` 去掉的是 Python 自己的二进�
 
 ## 动手验证 · 给两条读路径同一个缓冲区 { #lab }
 
-先写入并同步一份 1 MiB 文件，再用相同的缓冲、长度和偏移各读两遍。`os.preadv` 直接接收一组可写缓冲，允许我们提供地址通常按页对齐的匿名 `mmap`。这里的映射只用作接收数据的内存，没有把被测文件本身映射进进程。
+先写入并同步一份 1 MiB 文件，再用相同的缓冲、长度和偏移各读两遍。实验只改变一个条件，打开文件时是否请求直接读取。
+
+**为什么下面又出现了 `mmap`？** 看它的第一个参数。第 3 篇传入的是一个打开的文件，目的是通过映射访问文件内容。这里传入 `-1`，只想申请一段起始地址通常按页对齐的内存，便于设备传输。它没有绑定到被测文件。两条路径上真正发起读取的都是 `os.preadv`，它会把数据填进这块内存。
 
 刻意不驱逐刚写的文件页。这样普通读有机会直接命中，便于和 `O_DIRECT` 比较。先完成所有普通读取并关掉描述符，再打开直接读路径。两边都只读取已经写完、不再变化的文件。
 
@@ -188,6 +250,7 @@ with TemporaryDirectory() as folder:
 
 ## 参考资料 { #sources }
 
+- [NumPy load](https://numpy.org/doc/stable/reference/generated/numpy.load.html) 和 [NumPy memmap](https://numpy.org/doc/stable/reference/generated/numpy.memmap.html) 说明如何按需访问数值数组，以及它和 Python 文件映射的关系。
 - [open(2) 的 O_DIRECT 说明](https://man7.org/linux/man-pages/man2/open.2.html)和 [statx(2)](https://man7.org/linux/man-pages/man2/statx.2.html)给出直接 I/O 的约束。
 - [io_uring(7)](https://man7.org/linux/man-pages/man7/io_uring.7.html)介绍两类队列与完成结果。
 - [Python asyncio.to_thread](https://docs.python.org/3/library/asyncio-task.html#asyncio.to_thread)给出在协程中隔离阻塞 I/O 的一个方法。

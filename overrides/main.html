@@ -32,7 +32,10 @@
   {% if kind in ["resource","lesson"] %}<link rel="stylesheet" href="{{ 'styles/reading.css' | url }}">{% endif %}
   {% if part == 1 or (part == 4 and kind == "section") %}
   <link rel="stylesheet" href="{{ 'styles/linux.css' | url }}">
-  {% if part == 1 and kind == "lesson" %}<script src="{{ 'scripts/linux.js' | url }}" defer></script>{% endif %}
+  {% if part == 1 and kind == "lesson" %}
+  <script src="{{ 'scripts/learning.js' | url }}" defer></script>
+  <script src="{{ 'scripts/linux.js' | url }}" defer></script>
+  {% endif %}
   {% endif %}
   {% if part == 3 or (part == 1 and kind == "lesson" and page.meta.trace) %}
   <link rel="stylesheet" href="{{ 'styles/diagrams.css' | url }}">
@@ -41,6 +44,7 @@
   {% endif %}
   {% if part == 1 %}
   <link rel="stylesheet" href="{{ 'styles/stack.css' | url }}">
+  <link rel="stylesheet" href="{{ 'styles/learning.css' | url }}">
   <script src="{{ 'scripts/stack.js' | url }}" defer></script>
   {% endif %}
   <script src="{{ 'scripts/guide.js' | url }}" defer></script>
@@ -58,7 +62,7 @@
       </nav>
       <div class="utilities">
         {% if part == 1 and kind == "lesson" %}
-        <a class="stack-open" href="{{ 'linux/' | url }}#stack-{{ group.children[0].meta.stack.lessons[page.meta.number - 1][0] }}" data-open-stack title="在架构总图中定位本篇" aria-label="在架构总图中定位本篇">{{ ui.icon("network") }}<span>总图</span></a>
+        <a class="stack-open" href="{{ 'linux/' | url }}#stack-{{ page.meta.focus_node | default(group.children[0].meta.stack.lessons[page.meta.number - 1][0]) }}" data-open-stack title="在架构总图中定位本篇" aria-label="在架构总图中定位本篇">{{ ui.icon("network") }}<span>总图</span></a>
         {% endif %}
         <button type="button" class="find" aria-label="搜索手册" aria-keyshortcuts="/ Control+k Meta+k" aria-haspopup="dialog" data-search>{{ ui.icon("search") }}<span>搜索手册</span><kbd aria-hidden="true">/</kbd></button>
         <button type="button" class="plain theme" data-theme-toggle title="切换明暗主题" aria-label="切换明暗主题">{{ ui.icon("moon") }}{{ ui.icon("sun") }}</button>
@@ -106,6 +110,9 @@
         <span data-link="{{ lesson.url }}#io-{{ path.id }}" data-label="Linux {{ path.label | e }}" data-mode="{{ path.id }}">{{ path.title | e }}</span>
       {% endfor %}{% endif %}
     {% endfor %}
+    <span data-link="linux/cache/" data-first data-label="页缓存 · 重启了 Python，第二次读为什么还会快？" data-terms="页缓存 缓存命中">同一份训练结果可以留在 Linux 的内存里。关掉 Python，再次读到的数据可能仍来自内存。</span>
+    <span data-link="linux/#first-read" data-first data-label="Linux 存储入门 · 一行训练结果的去向" data-terms="Linux入门 Linux存储入门 存储栈入门 主线 存储主线 Linux主线">跟着训练脚本和画图脚本，用三个问题读懂一次文件读写。</span>
+    <span data-link="linux/async/#array-access" data-first data-label="NumPy 的 memmap 和 Linux 的 mmap" data-terms="NumPy memmap mmap mmmap np.load mmap_mode numpy.memmap 数组映射 内存映射">只取大数组里的一行，数组下标、文件映射和页缓存各自负责哪一步？</span>
     <span data-link="linux/#architecture" data-label="Linux 存储栈架构总图"
       data-terms="Linux存储栈架构图 Linux存储架构图 Linux存储层架构图 Linux存储栈全图 总架构图 Linux架构总图 Linux IO I/O 全景图 结构图 Linux存储全景图 存储栈总图 Linux存储栈总图 Linux存储栈全景图 存储架构总图 Linux存储栈架构总图">在一张图上连接 Python、VFS、页缓存、文件系统、块层、驱动和磁盘，切换读写路径，回到对应章节和实验。</span>
     <span data-link="linux/io-path/#journey" data-label="Linux 读写流程图">从 Python 经过页缓存、文件系统、块层到磁盘，切换三条路线逐步查看。</span>

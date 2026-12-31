@@ -172,6 +172,8 @@
     });
     const toc = $$('.outline a[href^="#"]:not(.to-top)');
     const heads = toc.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+    const inOutline = heading => heading?.getClientRects().length &&
+      !(heading instanceof HTMLDetailsElement && !heading.open);
     const progress = $('.read-progress');
     const topLink = $('.float-top');
     const interactive = $$('.prose .diagram, .prose .model, .prose .io-widget, .prose .io-download');
@@ -189,10 +191,10 @@
       topLink.classList.toggle('shown', scrollY > innerHeight && !overlaps);
       let index = -1;
       heads.forEach((heading, i) => {
-        if (heading && !heading.hidden && heading.getBoundingClientRect().top <= 140) index = i;
+        if (inOutline(heading) && heading.getBoundingClientRect().top <= 140) index = i;
       });
       if (scrollY > 0 && scrollY >= max - 2) {
-        heads.forEach((heading, i) => {if (heading && !heading.hidden) index = i});
+        heads.forEach((heading, i) => {if (inOutline(heading)) index = i});
       }
       if (current === index) return;
       current = index;
@@ -330,6 +332,19 @@
     const linuxIndex = $('#linux-search');
     for (const el of linuxIndex?.content.children || []) {
       const {label, file, link, mode, terms} = el.dataset;
+      // The reading titles use everyday questions. Match a technical search to
+      // its first explanation without duplicating the Markdown search result.
+      if (el.hasAttribute('data-first')) {
+        const entry = entries.find(item => item.location === link);
+        if (entry) {
+          entry.title = label;
+          entry.t = normalize(label);
+          entry.text = el.textContent.trim() + ' ' + entry.text;
+          entry.body = normalize(entry.text + ' ' + terms);
+          entry.topics = normalize(terms).split(' ');
+        }
+        continue;
+      }
       const title = label + (file ? ' · 实验' : mode ? ' · 流程图' : '');
       const text = el.textContent.trim();
       const trail = 'Linux 存储栈 / ' + (file ? '实验' : '图解');
@@ -397,6 +412,7 @@
       const intro = level === 1 && p.includes(term);
       let score = (t === term ? 250 : t.includes(term) ? 70 : 0) + (level === 1 ? 12 : 0);
       if (intro) score += 74;
+      if (entry.topics?.includes(term)) score += 320;
       if (view && entry.view === view) score += 135;
       if (entry.lab && /实验|动手验证|\.py$/.test(term)) score += 95;
       if (body.includes(term)) score += words.length > 1 ? 64 : 5;

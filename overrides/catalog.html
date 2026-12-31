@@ -1,14 +1,23 @@
 <div class="wrap catalog{% if part == 1 %} stack-catalog{% endif %}">
   <div class="crumbs"><a href="{{ base_url }}/">首页</a>{{ ui.icon("chevron-right") }}{% if part %}<a href="{{ 'contents/' | url }}">全部章节</a>{{ ui.icon("chevron-right") }}{% endif %}<span>{{ title }}</span></div>
+  {% if part == 1 %}
+    {% import "learning.html" as learn with context %}
+    {% set intro = page.content | split('<div data-first-read></div>') %}
+  {% endif %}
   <div class="cat-top">
     <div>
       {% if part %}<div class="eyebrow"><span></span>{{ "Part " ~ ui.number(part) if part < 4 else "Storage Labs" }}</div>{% endif %}
-      {{ page.content }}
+      {% if part == 1 %}{{ intro[0] | safe }}{% else %}{{ page.content }}{% endif %}
       {% if part == 1 %}</div><div>{% endif %}
       {% if part %}
       <div class="cat-actions">
+        {% if part == 1 %}
+        <a class="btn secondary" href="#questions">{{ ui.icon("book-open") }}按问题读</a>
+        <a class="btn secondary" href="#architecture">{{ ui.icon("network") }}架构总图</a>
+        <a class="btn secondary" href="#experiments">{{ ui.icon("square-terminal") }}分层实验</a>
+        {% else %}
         <a class="btn primary" href="{{ group.children[1].url | url }}" data-continue="{{ group.children[0].url }}"><span>{{ "开始阅读" if part < 4 else "开始实验" }}</span>{{ ui.icon("arrow-right") }}</a>
-        {% if part == 1 %}<a class="btn secondary" href="{{ 'linux/io-path/' | url }}#journey">{{ ui.icon("workflow") }}读写流程</a><a class="btn secondary" href="#experiments">{{ ui.icon("square-terminal") }}分层实验</a>{% endif %}
+        {% endif %}
         {% if part == 3 %}<a class="btn secondary" href="#maps">{{ ui.icon("network") }}按系统看图</a><a class="btn secondary compare-link" hidden href="#compare">{{ ui.icon("columns-2") }}对比设计</a>{% endif %}
         {% if part == 4 %}<a class="btn secondary" href="{{ 'examples/storage-labs.ipynb' | url }}" download="storage-labs.ipynb">{{ ui.icon("download") }}下载 Notebook</a>{% endif %}
       </div>
@@ -18,6 +27,16 @@
   </div>
   {% if part == 1 %}
     {% import "linux.html" as linux with context %}
+    {% set story = intro[1] | split('<div data-first-figure></div>') %}
+    <article class="first-read" aria-labelledby="first-read">
+      <div class="first-opening">
+        <div class="first-tag">先读这一页 <span>约 3 分钟</span></div>
+        {{ story[0] | safe }}
+      </div>
+      {{ learn.figure() }}
+      <div class="first-rest">{{ story[1] | replace('<div data-first-recall></div>',learn.recall()) | safe }}</div>
+    </article>
+    {{ learn.questions(group) }}
     {% include "stack.html" %}
     {{ linux.experiments(group) }}
   {% elif part == 4 %}
@@ -51,7 +70,7 @@
   </div>
   {% endif %}
   {% for chapter in nav.items[1:5] %}
-    {% if not part or part == loop.index %}
+    {% if not part or (part == loop.index and part != 1) %}
     <section class="cat-group" data-group>
       <div class="section-title">
         {% if not part %}<h2><a href="{{ ui.link(chapter) }}">{{ chapter.children[0].meta.title }}{{ ui.icon("arrow-up-right") }}</a></h2>{% else %}<h2>{{ "章节目录" if part < 4 else "实验目录" }}</h2>{% endif %}

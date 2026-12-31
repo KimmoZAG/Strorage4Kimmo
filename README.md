@@ -15,7 +15,11 @@
 
 ## 从 Python 读写到磁盘
 
-先打开 [Linux 存储栈架构总图](https://kimmozag.github.io/Strorage4Kimmo/linux/#architecture)，对照[读命中](https://kimmozag.github.io/Strorage4Kimmo/linux/#stack-path-hot)、[读未命中](https://kimmozag.github.io/Strorage4Kimmo/linux/#stack-path-cold)与[直接读](https://kimmozag.github.io/Strorage4Kimmo/linux/#stack-path-direct)分别经过哪些组件。节点编号对应章节，点进任一篇后都可以从顶栏“总图”回到当前位置。另有[高清图片](docs/images/linux-stack.png)和[带章节链接的单页 PDF](docs/images/linux-stack.pdf)。
+第一次读，先花约 3 分钟看[一行训练结果的去向](https://kimmozag.github.io/Strorage4Kimmo/linux/#first-read)。跟着训练脚本和画图脚本，反复问自己，读写的是哪份文件的哪一段，数据现在在哪里，这一步成功能保证什么。读完就可以停下来，也可以[按问题选一篇](https://kimmozag.github.io/Strorage4Kimmo/linux/#questions)。每篇先给出一个短例子，再把实现和实验放在选读区。
+
+例如，想知道 NumPy 的数组和 Linux 有什么关系，可以先读[只取一行数组](https://kimmozag.github.io/Strorage4Kimmo/linux/async/#array-access)，再对照[用普通读取和文件映射取出同一段字节](https://kimmozag.github.io/Strorage4Kimmo/linux/cache/#mapping)。
+
+需要查某个组件时，打开 [Linux 存储栈架构总图](https://kimmozag.github.io/Strorage4Kimmo/linux/#architecture)，对照[读命中](https://kimmozag.github.io/Strorage4Kimmo/linux/#stack-path-hot)、[读未命中](https://kimmozag.github.io/Strorage4Kimmo/linux/#stack-path-cold)与[直接读](https://kimmozag.github.io/Strorage4Kimmo/linux/#stack-path-direct)分别经过哪些组件。节点编号对应章节，点进任一篇后都可以从顶栏“总图”回到当前位置。另有[高清图片](docs/images/linux-stack.png)和[带章节链接的单页 PDF](docs/images/linux-stack.pdf)。
 
 运行[第一篇的 8 字节示例](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#three-lines)，再切换[缓冲写入和同步](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#io-write)、[读未命中](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#io-cold)与[读命中](https://kimmozag.github.io/Strorage4Kimmo/linux/io-path/#io-hot)。每一步都可以跳到相应实验。
 
@@ -63,7 +67,8 @@ python scripts/check_stack.py
 - 修改 `docs/` 中的 Markdown。新增章节时更新 `zensical.toml` 中的导航和文章头部的 `part`、`number`、`minutes`。专题入口依据导航顺序生成。
 - 架构图、时序步骤和对比内容在 `docs/systems/` 各章的 YAML 头部 `diagrams` 中维护。正文用 `<div data-diagram="gfs"></div>` 指定插入位置。`id` 是分享链接的一部分，`peer` 指向推荐对比的另一组图解。校验脚本检查节点连通性、步骤参与者、对比链接与生成结果。
 - Linux 架构总图的文字和路径在 `docs/linux/index.md` 的 `stack` 字段中，入口页与阅读弹窗共用 `overrides/stack.html`。修改图后，先严格构建，再在装有中文字体、Node.js、Playwright 和 Chromium 的开发环境中运行 `node scripts/export_stack.cjs`，最后重新构建并校验。可用环境变量 `CHROME_CHANNEL=chrome` 选择已安装的 Chrome。常规部署直接发布仓库内的 PNG 和 PDF。
-- Linux 章节在 `docs/linux/` 中维护，`lab` 定义实验入口，`routes` 与 `trace` 记录流程图。修改正文实验后运行 `python scripts/linux_labs.py`，同步生成九个脚本、独立 Notebook 与 ZIP。Linux 上可以用 `python scripts/linux_labs.py --check --smoke` 检查附件并逐个运行脚本。
+- Linux 各篇在 `docs/linux/` 中维护。`focus_on` 关联入口页的一个问题，`<div data-linux-more></div>` 分隔简短正文和按需展开的实现说明，原有段落锚点可直接打开选读内容。`more` 是选读区标题。
+- Linux 实验由对应文章生成，`lab` 定义实验入口，`routes` 与 `trace` 记录流程图。修改正文实验后运行 `python scripts/linux_labs.py`，同步生成九个脚本、独立 Notebook 与 ZIP。Linux 上可以用 `python scripts/linux_labs.py --check --smoke` 检查附件并逐个运行脚本。
 - 五个专题实验以 `docs/labs/` 里的 Markdown 为单一来源。修改实验后运行 `python scripts/lab_assets.py`，将更新后的五份脚本和 Notebook 同时提交。
 - 实验一到四使用 Linux 和 Python 标准库，系统调用跟踪使用 `strace`。实验五另外需要 NumPy 和 PyArrow。硬件专题中的 fio 示例另需 Flexible I/O Tester 和支持直接读取的文件系统。
 - 图片为本项目生成的教学插画。[Lucide / Feather 图标声明](docs/notices/lucide.txt)与 [Font Awesome 图标声明](docs/notices/fontawesome.txt)随站点发布。各章附原始论文和官方文档链接。

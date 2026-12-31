@@ -17,7 +17,7 @@
     <a href="{{ lesson.url | url }}">
       <span class="ordinal">{{ number(loop.index) }}</span>
       <span class="lesson-title">{{ lesson.meta.title }}{% if not compact %}<small>{{ lesson.meta.description }}</small>{% endif %}</span>
-      <span class="duration">{{ lesson.meta.minutes }} 分钟</span>
+      <span class="duration">{{ (3 if lesson.meta.number in [8,9] else 2) if lesson.meta.part == 1 else lesson.meta.minutes }} 分钟</span>
       {{ icon("arrow-right") }}
     </a>
   </li>

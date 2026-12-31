@@ -93,7 +93,7 @@
 .stack-node.lit.on-branch {border-color:var(--branch);box-shadow:0 0 0 1px var(--branch)}
 .stack-node.selected,.stack-node.endpoint {background:var(--blue);border-color:var(--blue);color:var(--panel);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
 .stack-node:is(.selected,.endpoint) :is(small,b) {color:inherit}
-.stack-node.pinned:after {content:"本篇";position:absolute;top:-8px;right:3px;padding:1px 6px;border-radius:5px;font-size:11px;font-weight:600;background:var(--ink);color:var(--panel);line-height:1.4}
+.stack-node.pinned:after {content:attr(data-pin);position:absolute;top:-8px;right:3px;padding:1px 6px;border-radius:5px;font-size:11px;font-weight:600;background:var(--ink);color:var(--panel);line-height:1.4}
 .stack-edge,.stack-edge svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .stack-edge {color:var(--path)}
 .stack-edge path {stroke:currentColor;stroke-width:1.9;fill:none;stroke-linejoin:round}
