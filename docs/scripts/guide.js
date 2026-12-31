@@ -40,7 +40,7 @@
   for (const dlg of $$('dialog')) {
     $('[data-close]', dlg).onclick = () => dlg.close();
     dlg.addEventListener('click', e => {
-      if (e.target.closest('a')) dlg.close();
+      if (!e.defaultPrevented && e.target.closest('a')) dlg.close();
       if (e.target !== dlg) return;
       const rect = dlg.getBoundingClientRect();
       if (e.clientX < rect.left || e.clientX > rect.right ||
@@ -333,10 +333,10 @@
       const title = label + (file ? ' · 实验' : mode ? ' · 流程图' : '');
       const text = el.textContent.trim();
       const trail = 'Linux 存储栈 / ' + (file ? '实验' : '图解');
-      const aliases = file ? file + ' 动手验证 ' + terms :
+      const aliases = file ? file + ' 动手验证 ' + terms : terms ||
         (mode === 'write' ? '写入流程 写流程 写路径' : mode ? '读取流程 读流程 读路径' : '流程图 时序图');
       entries.push({title,text,trail,location:link,level:3,lab:!!file,
-        view:mode ? (mode === 'write' ? 'write' : 'read') : undefined,
+        view:mode ? (mode === 'write' ? 'write' : 'read') : link === 'linux/#architecture' ? 'map' : undefined,
         t:normalize(title),p:normalize(trail),body:normalize(text + ' ' + aliases)});
     }
     return entries;

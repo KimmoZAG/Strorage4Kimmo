@@ -24,6 +24,13 @@
         </nav>
       {% endif %}
     </div>{% endif %}
+    {% if part == 1 %}
+    {% set pin = group.children[0].meta.stack.lessons[page.meta.number - 1] %}
+    <a class="stack-context" href="{{ 'linux/' | url }}#stack-{{ pin[0] }}" data-open-stack>
+      <strong>{{ ui.icon("network") }}本篇在总图中的位置</strong>
+      <span>{{ pin[2] }}</span>{{ ui.icon("arrow-up-right") }}
+    </a>
+    {% endif %}
     <article class="prose">
       {%- if part == 1 -%}
         {%- import "linux.html" as linux with context -%}
@@ -70,3 +77,4 @@
   </aside>
   <a class="float-top" aria-label="回到顶部" href="#main">{{ui.icon("arrow-up")}}</a>
 </div>
+{% if part == 1 %}{% include "stack.html" %}{% endif %}

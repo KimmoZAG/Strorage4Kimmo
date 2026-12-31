@@ -1,9 +1,10 @@
-<div class="wrap catalog">
+<div class="wrap catalog{% if part == 1 %} stack-catalog{% endif %}">
   <div class="crumbs"><a href="{{ base_url }}/">首页</a>{{ ui.icon("chevron-right") }}{% if part %}<a href="{{ 'contents/' | url }}">全部章节</a>{{ ui.icon("chevron-right") }}{% endif %}<span>{{ title }}</span></div>
   <div class="cat-top">
     <div>
       {% if part %}<div class="eyebrow"><span></span>{{ "Part " ~ ui.number(part) if part < 4 else "Storage Labs" }}</div>{% endif %}
       {{ page.content }}
+      {% if part == 1 %}</div><div>{% endif %}
       {% if part %}
       <div class="cat-actions">
         <a class="btn primary" href="{{ group.children[1].url | url }}" data-continue="{{ group.children[0].url }}"><span>{{ "开始阅读" if part < 4 else "开始实验" }}</span>{{ ui.icon("arrow-right") }}</a>
@@ -13,10 +14,11 @@
       </div>
       {% endif %}
     </div>
-    {% if part and part < 4 %}<img src="{{ ('images/' ~ ['linux','hardware','architecture'][part-1] ~ '.webp') | url }}" alt="" width="220" height="220">{% endif %}
+    {% if part == 2 or part == 3 %}<img src="{{ ('images/' ~ ['linux','hardware','architecture'][part-1] ~ '.webp') | url }}" alt="" width="220" height="220">{% endif %}
   </div>
   {% if part == 1 %}
     {% import "linux.html" as linux with context %}
+    {% include "stack.html" %}
     {{ linux.experiments(group) }}
   {% elif part == 4 %}
     <a class="linux-jump" href="{{ 'linux/' | url }}#experiments">{{ ui.icon("workflow") }}Linux 存储栈另有 9 个分层实验和独立 Notebook {{ ui.icon("arrow-right") }}</a>

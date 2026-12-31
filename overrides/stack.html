@@ -1,0 +1,178 @@
+{# One topology for the landing page, the lesson dialogs and the print sheet.
+   Columns span 0–260, 320–680 and 740–1000. Row centres are 50, 150, …, 750.
+   Edges describe relationships, not bytes copied between adjacent boxes. #}
+{% set stack = group.children[0].meta.stack %}
+{% set reading = kind == "lesson" %}
+{% set here = stack.lessons[page.meta.number - 1] if reading else none %}
+{% set links = [
+  ("app", "vfs", "main", "M500 86 V114", 500,114, "down"),
+  ("vfs", "fs", "main", "M500 186 V214", 500,214, "down"),
+  ("fs", "cache", "main", "M500 286 V314", 500,314, "down"),
+  ("cache", "extent", "main", "M500 386 V414", 500,414, "down"),
+  ("extent", "block", "main", "M500 486 V514", 500,514, "down"),
+  ("block", "driver", "main", "M500 586 V614", 500,614, "down"),
+  ("driver", "device", "main", "M500 686 V714", 500,714, "down"),
+  ("device", "ssd", "main", "M320 750 H260", 260,750, "left"),
+  ("device", "hdd", "main", "M680 750 H740", 740,750, "right"),
+  ("buffer", "app", "assist", "M260 50 H320", 0,0, ""),
+  ("app", "uring", "other", "M680 50 H740", 740,50, "right"),
+  ("uring", "vfs", "other", "M870 86 V100 H615 V114", 615,114, "down"),
+  ("vfs", "inode", "assist", "M320 150 H260", 0,0, ""),
+  ("sync", "vfs", "assist", "M740 150 H680", 680,150, "left"),
+  ("fs", "mmap", "other", "M320 250 H260", 260,250, "left"),
+  ("mmap", "cache", "other", "M130 286 V350 H320", 320,350, "right"),
+  ("fs", "direct", "other", "M680 250 H740", 740,250, "right"),
+  ("direct", "extent", "other", "M870 286 V450 H680", 680,450, "left"),
+  ("extent", "journal", "assist", "M320 450 H260", 0,0, ""),
+  ("block", "volume", "assist", "M320 550 H260", 0,0, ""),
+  ("block", "observe", "assist", "M680 550 H740", 0,0, ""),
+  ("driver", "completion", "assist", "M320 650 H260", 0,0, ""),
+  ("driver", "dma", "assist", "M680 650 H740", 0,0, "")
+] %}
+{% if reading %}
+<dialog class="stack-dialog" id="stack-dialog" aria-labelledby="stack-title" data-current="{{ here[0] }}" data-chapter="{{ page.meta.number }}">
+{% endif %}
+<section id="architecture" class="stack-map" aria-labelledby="stack-title">
+  <div class="stack-head">
+    <h2 id="stack-title">{{ ui.icon("network") }}<span class="stack-fullname">Linux 存储栈</span>架构总图</h2>
+    <div class="stack-download">
+      {% if reading %}<button type="button" data-locate>定位本篇</button>
+      <a href="{{ 'linux/' | url }}#stack-{{ here[0] }}" data-permalink>独立查看 {{ ui.icon("arrow-up-right") }}</a>
+      <button type="button" class="plain" aria-label="关闭架构总图" data-close autofocus>{{ ui.icon("x") }}</button>
+      {% else %}
+      <a href="{{ 'images/linux-stack.png' | url }}" download aria-label="下载高清 PNG 架构总图">{{ ui.icon('download') }}PNG</a>
+      <a href="{{ 'images/linux-stack.pdf' | url }}" download aria-label="下载单页 PDF 架构总图">{{ ui.icon('printer') }}PDF</a>
+      {% endif %}
+    </div>
+    <p class="stack-print-sub">普通本地文件 · 以内核页缓存和块设备为主线</p>
+  </div>
+  <div class="stack-switch" role="group" aria-label="在同一张图上对照不同的读写路径">
+    <button type="button" data-path-id="all" aria-pressed="true">全图</button>
+    {% for path in stack.paths %}
+    <button id="stack-path-{{ path.id }}" type="button" data-path-id="{{ path.id }}" aria-pressed="false"
+      data-nodes="{{ path.nodes | join(' ') }}" data-skip="{{ path.skip | default('') }}">{{ path.label }}</button>
+    {% endfor %}
+  </div>
+  <div class="stack-layout">
+    <button class="stack-peek" type="button"><span>点选组件查看上下游</span><b>看讲解</b>{{ ui.icon("arrow-down") }}</button>
+    <div class="stack-figure">
+      <div class="stack-stage" role="group" aria-label="从应用程序到磁盘，数字对应章节。选择组件查看上下游和实验。">
+        <div class="stack-band stack-user"><span>用户空间</span></div>
+        <div class="stack-band stack-kernel"><span>内核空间</span></div>
+        <div class="stack-band stack-hw"><span>硬件</span></div>
+        <div class="stack-canvas">
+          {% for a,b,style,d,x,y,tip in links %}
+          <div aria-hidden="true" class="stack-edge edge-{{ style }}" data-from="{{ a }}" data-to="{{ b }}">
+            <svg viewBox="0 0 1000 800" preserveAspectRatio="none" focusable="false"><path d="{{ d }}" vector-effect="non-scaling-stroke"/></svg>
+            {% if tip %}<i class="tip-{{ tip }}" style="left:{{ x / 10 }}%;top:{{ y / 8 }}%"></i>{% endif %}
+            {% if a == "app" and b == "vfs" %}<span class="edge-call">系统调用</span>
+            {% elif a == "cache" %}<span class="edge-miss">读未命中 / 写回</span>
+            {% elif a == "mmap" %}<span class="edge-fault">文件缺页</span>
+            {% elif a == "direct" %}<span class="edge-bypass">绕过页缓存</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+          {% for node in stack.nodes %}
+          <a class="stack-node col-{{ node.col }}{% if node.row == 7 %} on-device{% endif %}{% if node.id in ['mmap','direct','uring'] %} on-branch{% endif %}"
+             style="top:{{ (node.row * 100 + 50) / 8 }}%" id="stack-{{ node.id }}" data-node="{{ node.id }}" data-ch="{{ node.chapter }}"
+             aria-description="第 {{ node.chapter }} 篇，{{ node.name }}，{{ node.sub }}" href="{{ group.children[node.chapter].url | url }}#{{ node.anchor }}">
+            <b>{{ ui.number(node.chapter) }}</b><strong>{{ node.name }}</strong><span>{{ node.short }}</span><small>{{ node.sub }}</small>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="stack-key">
+        <span><i></i>请求主线</span><span><i class="branch"></i>可选路径</span><span><i class="assist"></i>协作或观测</span>
+        <span class="stack-numkey"><b>03</b> 章节号</span>
+      </div>
+    </div>
+    <div class="stack-panel" aria-live="polite" aria-atomic="true">
+      <div class="stack-intro">
+        <p class="stack-tag">读图指南</p>
+        <h3>先顺着中间一列读</h3>
+        <p class="stack-help">点选任意组件，查看它和相邻环节的关系。切换上方场景，对照哪些层参与了这一次操作。</p>
+        <noscript><p>选择组件可以直接进入对应的讲解。</p></noscript>
+        <ol class="stack-walk">
+          <li><strong>同一份文件，两次用到文件系统</strong><p>VFS 找到具体的读写实现。读未命中或写回时，同一个文件系统还要把文件偏移换成块设备地址。</p></li>
+          <li><strong>同一个偏移，可能跨两页</strong><p>假设页长 4 KiB，从偏移 4094 读 8 字节。前一页取 2 字节，下一页取 6 字节。两页都命中，就不用为这 8 字节读盘。</p></li>
+          <li><strong>请求往下，数据怎么回来？</strong><p>读未命中时，驱动发命令，设备通常用 DMA 将数据送入内存。内核收到完成通知，普通 read 才能把这些字节交给应用。</p></li>
+        </ol>
+        <div class="stack-paper-write"><strong>写入时，留意三个边界</strong><p>flush() 把 Python 缓冲交给内核。普通 write 成功后，数据可能还在内存。文件 fsync 成功才有掉电后可恢复的承诺。新建或替换文件还要同步父目录。</p></div>
+        <div class="stack-cta"><a href="{{ 'linux/io-path/' | url }}#journey">逐步看读写流程 {{ ui.icon("arrow-right") }}</a><a href="{{ 'linux/' | url }}#same-bytes">跟着 8 字节换算</a></div>
+      </div>
+      <div class="stack-detail" hidden></div>
+    </div>
+    <button class="stack-back" type="button">{{ ui.icon("arrow-up") }}返回总图</button>
+    <div class="stack-print-index">
+      <h3>对应章节</h3>
+      {% for lesson in stack.lessons %}<a href="{{ config.site_url }}{{ group.children[loop.index].url }}"><b>{{ ui.number(loop.index) }}</b>{{ lesson[1] }}</a>{% endfor %}
+    </div>
+  </div>
+  <div class="stack-foot">
+    <span>图示普通本地文件。箭头表示请求关系，SSD 与 HDD 是两种设备示例。<a href="{{ 'linux/blocks/' | url }}#other">容器、网络盘和 tmpfs 怎么看？</a></span>
+    <a class="stack-print-address" href="{{ config.site_url }}linux/#architecture">{{ config.site_url | replace('https://','') }}linux/</a>
+  </div>
+  {% if not reading %}
+  <details id="same-bytes" class="stack-bytes">
+    <summary>{{ ui.icon('calculator') }}<span>同一行 8 字节，怎样从文件偏移算到磁盘扇区？</span>{{ ui.icon('chevron-down') }}</summary>
+    <div class="stack-math">
+      <p>用 <code>os.pread(fd, 8, 4094)</code> 读取旧文件。VFS 通过 <code>fd</code> 找到文件，这次从偏移 4094 开始，不移动共享读写位置。假设文件足够长，数据已分配，两页都未命中。</p>
+      <p><strong>为方便手算</strong>，页与文件系统块都取 4096 字节，设备逻辑扇区取 512 字节。文件系统直接建在整块盘上，不经过分区或卷映射。所有编号都从 0 开始。</p>
+      <table>
+        <caption>点左列，回到总图上对应的组件</caption>
+        <thead><tr><th scope="col">谁在定位</th><th scope="col">前 2 字节</th><th scope="col">后 6 字节</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="#stack-vfs">VFS</a></th><td>文件偏移 4094–4095</td><td>文件偏移 4096–4101</td></tr>
+          <tr><th scope="row"><a href="#stack-cache">页缓存</a></th><td>第 0 页内的 4094–4095</td><td>第 1 页内的 0–5</td></tr>
+          <tr><th scope="row"><a href="#stack-extent">文件系统</a></th><td>文件块 0 → 盘上块 400</td><td>文件块 1 → 盘上块 401</td></tr>
+          <tr><th scope="row"><a href="#stack-block">块层</a></th><td>块 400 覆盖扇区 3200–3207</td><td>块 401 覆盖扇区 3208–3215</td></tr>
+          <tr><th scope="row"><a href="#stack-device">设备地址</a></th><td>扇区 3207 的末 2 字节</td><td>扇区 3208 的前 6 字节</td></tr>
+        </tbody>
+      </table>
+      <p><strong>400 是查出来的。</strong>这里假设文件系统的区段表把文件块 0 映射到盘上块 400，下一块恰好连续。只知道文件偏移，推不出它在盘上的块号。</p>
+      <p><strong>3207 是算出来的。</strong>一块占 4096 ÷ 512 = 8 个扇区。块 400 从扇区 3200 开始，块内偏移 4094 除以 512，商 7 余 510，所以起点在扇区 400 × 8 + 7 = 3207 内的偏移 510。下一块从 401 × 8 = 3208 开始。</p>
+      <p>这些地址只说明字节在哪里。内核可能取回整页并预读相邻内容，设备也能合并处理请求。<strong>跨两个扇区不等于发两条命令。</strong>第二次读如果两页都还在缓存里，连这次找盘的工作都能省去。</p>
+      <nav aria-label="验证同一行数据的地址变化">
+        <a href="#stack-path-cold">看首次读路径</a>
+        <a href="#stack-path-hot">看再次命中</a>
+        <a href="{{ 'linux/cache/' | url }}#boundary">换个偏移试算</a>
+        <a href="{{ 'linux/filesystem/' | url }}#lab">查自己的文件区段</a>
+      </nav>
+    </div>
+  </details>
+  {% endif %}
+  {% for node in stack.nodes %}
+  <template data-info="node-{{ node.id }}">
+    <p class="stack-tag">第 {{ ui.number(node.chapter) }} 篇 · {{ node.name }}</p>
+    <h3>{{ node.ask }}</h3>
+    <dl>
+      <dt>从哪里来</dt><dd>{{ node.before }}</dd>
+      <dt>这里做什么</dt><dd>{{ node.job }}</dd>
+      <dt>接下来呢</dt><dd>{{ node.after }}</dd>
+    </dl>
+    <p class="stack-proof">{{ node.proof }}</p>
+    <div class="stack-cta">
+      <a href="{{ group.children[node.chapter].url | url }}#{{ node.anchor }}">阅读详解 {{ui.icon("arrow-right")}}</a>
+      <a href="{{ group.children[node.chapter].url | url }}#lab">本篇实验</a>
+      {% if node.id in ['ssd','hdd'] %}<a href="{{ ('hardware/' ~ node.id ~ '/') | url }}">硬件篇</a>{% endif %}
+    </div>
+  </template>
+  {% endfor %}
+  {% for path in stack.paths %}
+  <template data-info="path-{{ path.id }}">
+    <p class="stack-tag">路径对照 · {{ path.label }}</p>
+    <h3>{{ path.title }}</h3>
+    <ol class="stack-walk">
+      <li><p>{{ path.start }}</p></li>
+      <li><p>{{ path.middle }}</p></li>
+      <li><p>{{ path.end }}</p></li>
+    </ol>
+    <div class="stack-cta">
+      <a href="{{ group.children[path.chapter].url | url }}#{{ path.anchor }}">接着看图解 {{ui.icon("arrow-right")}}</a>
+      <a href="{{ group.children[path.chapter].url | url }}#lab">动手验证</a>
+      {% if path.id == "cold" %}<a href="{{ 'linux/' | url }}#same-bytes">从偏移算到扇区</a>{% endif %}
+    </div>
+  </template>
+  {% endfor %}
+</section>
+{% if reading %}</dialog>{% endif %}

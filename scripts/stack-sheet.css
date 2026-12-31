@@ -1,0 +1,48 @@
+/* One A4 landscape sheet, rendered from the same DOM as the interactive view. */
+@page {size:A4 landscape;margin:0}
+html {background:white;scrollbar-gutter:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+/* Prefer a font whose PDF character map preserves Chinese words such as 页缓存. */
+body {background:white;margin:0;width:1400px;font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif}
+.stack-map {
+  --map-h:690px;--rail:44px;position:relative;margin:0;border:none;
+  width:1400px;height:988px;padding:28px 38px 25px;border-radius:0;
+  background:white;box-shadow:none;display:flex;flex-direction:column;
+}
+.stack-head {margin-bottom:19px}
+.stack-head h2 {font-size:32px;letter-spacing:-.02em}
+.stack-head .i-network {width:30px;height:30px;margin-right:13px}
+.stack-fullname {display:inline;margin-right:9px}
+.stack-print-sub {display:block;color:var(--muted);font-size:17px}
+.stack-bytes,.stack-download,.stack-switch,.stack-peek,.stack-help,.stack-cta,.stack-back {display:none}
+.stack-layout {display:grid;grid-template-columns:minmax(0,1fr) 345px;align-items:start;gap:0 28px}
+.stack-band span {font-size:16px}
+.stack-stage {background:var(--zone);border-radius:13px}
+.stack-canvas {right:17px}
+.stack-node {font-size:17px;border-width:1.4px;box-shadow:none}
+.stack-node.col-1 {font-size:19px}
+.stack-node small {font-size:14px}
+.stack-node b {font-size:13px;left:7px;top:6px}
+.stack-edge span {font-size:13px;line-height:1.35}
+.stack-edge path {stroke-width:2.2}
+.stack-edge.edge-assist path {stroke-width:1.8}
+.stack-key {font-size:15px;gap:34px;margin-top:12px}
+.stack-key b {font-size:14px}
+.stack-panel {font-size:16px;line-height:1.72;margin-top:0;padding:3px 0 0;border:none}
+.stack-tag {font-size:16px}
+.stack-panel h3 {font-size:25px}
+.stack-panel .stack-walk {grid-template-columns:1fr;gap:20px;margin-top:22px}
+.stack-walk li {padding-left:33px}
+.stack-walk strong,.stack-paper-write strong {font-size:17px;margin-bottom:6px}
+.stack-walk li:before {font-size:14px;line-height:24px;width:24px}
+.stack-paper-write {display:block;padding:16px 18px 17px;margin-top:20px;background:var(--sky);border-radius:12px}
+.stack-paper-write strong {display:block;color:var(--deep)}
+.stack-print-index {display:flex;grid-column:1 / -1;margin-top:20px;justify-content:space-between;gap:3px;border-block:1px solid var(--rule);padding:16px 0}
+.stack-print-index h3 {font-size:16px;margin:0}
+.stack-print-index a {display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600}
+.stack-print-index b {font:600 14px var(--mono);color:var(--blue)}
+.stack-foot {margin-top:0;padding-top:15px;border:0;font-size:15px}
+.stack-print-address {font:600 15px var(--mono);display:block}
+@media print {
+  body {zoom:.8}
+  .stack-edge svg path {vector-effect:none}
+}

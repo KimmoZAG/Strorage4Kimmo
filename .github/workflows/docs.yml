@@ -35,8 +35,11 @@ jobs:
           python scripts/check_site.py
           python scripts/check_diagrams.py
           python scripts/check_linux.py
+          python scripts/check_stack.py
           node --check docs/scripts/guide.js
           node --check docs/scripts/linux.js
+          node --check docs/scripts/stack.js
+          node --check scripts/export_stack.cjs
           node --check docs/scripts/models.js
           node --check docs/scripts/diagrams.js
           node --check docs/scripts/compare.js

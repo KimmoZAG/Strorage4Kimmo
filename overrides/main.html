@@ -39,6 +39,10 @@
   {% if kind == "lesson" %}<script src="{{ 'scripts/diagrams.js' | url }}" defer></script>
   {% else %}<script src="{{ 'scripts/compare.js' | url }}" defer></script>{% endif %}
   {% endif %}
+  {% if part == 1 %}
+  <link rel="stylesheet" href="{{ 'styles/stack.css' | url }}">
+  <script src="{{ 'scripts/stack.js' | url }}" defer></script>
+  {% endif %}
   <script src="{{ 'scripts/guide.js' | url }}" defer></script>
   {% if kind == "lesson" %}<script src="{{ 'scripts/models.js' | url }}" defer></script>{% endif %}
 </head>
@@ -53,6 +57,9 @@
       {% endfor %}
       </nav>
       <div class="utilities">
+        {% if part == 1 and kind == "lesson" %}
+        <a class="stack-open" href="{{ 'linux/' | url }}#stack-{{ group.children[0].meta.stack.lessons[page.meta.number - 1][0] }}" data-open-stack title="在架构总图中定位本篇" aria-label="在架构总图中定位本篇">{{ ui.icon("network") }}<span>总图</span></a>
+        {% endif %}
         <button type="button" class="find" aria-label="搜索手册" aria-keyshortcuts="/ Control+k Meta+k" aria-haspopup="dialog" data-search>{{ ui.icon("search") }}<span>搜索手册</span><kbd aria-hidden="true">/</kbd></button>
         <button type="button" class="plain theme" data-theme-toggle title="切换明暗主题" aria-label="切换明暗主题">{{ ui.icon("moon") }}{{ ui.icon("sun") }}</button>
         <a class="plain git" href="{{ config.repo_url }}" title="GitHub 仓库" aria-label="GitHub 仓库">{{ ui.icon("github") }}</a>
@@ -99,6 +106,8 @@
         <span data-link="{{ lesson.url }}#io-{{ path.id }}" data-label="Linux {{ path.label | e }}" data-mode="{{ path.id }}">{{ path.title | e }}</span>
       {% endfor %}{% endif %}
     {% endfor %}
+    <span data-link="linux/#architecture" data-label="Linux 存储栈架构总图"
+      data-terms="Linux存储栈架构图 Linux存储架构图 Linux存储层架构图 Linux存储栈全图 总架构图 Linux架构总图 Linux IO I/O 全景图 结构图 Linux存储全景图 存储栈总图 Linux存储栈总图 Linux存储栈全景图 存储架构总图 Linux存储栈架构总图">在一张图上连接 Python、VFS、页缓存、文件系统、块层、驱动和磁盘，切换读写路径，回到对应章节和实验。</span>
     <span data-link="linux/io-path/#journey" data-label="Linux 读写流程图">从 Python 经过页缓存、文件系统、块层到磁盘，切换三条路线逐步查看。</span>
     <span data-link="linux/observe/#measurements" data-label="Linux 读写对照图">粘贴四阶段实验结果，比较进程和设备的读写计数。</span>
   </template>
