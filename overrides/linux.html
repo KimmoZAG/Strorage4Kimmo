@@ -1,6 +1,7 @@
 {# Linux reading route. Diagrams, lab links and script names come from the lesson metadata. #}
 {% import "ui.html" as ui with context %}
 {% import "diagrams.html" as plates with context %}
+{% import "playback.html" as play with context %}
 
 {% macro experiments(section) %}
 <section class="io-labs" aria-labelledby="experiments">
@@ -108,7 +109,7 @@
       </div>
       <div class="io-panel" hidden>
         <div class="io-active" role="status" aria-atomic="true"></div>
-        <div class="io-controls"><button type="button" data-prev>{{ ui.icon("chevron-left") }}上一步</button><button type="button" data-next>下一步{{ ui.icon("chevron-right") }}</button></div>
+        {{ play.controls(r.title, true) }}
       </div>
     </div>
     <div class="io-verdict">{{ ui.icon("circle-check") }}{{ r.result | e }}</div>

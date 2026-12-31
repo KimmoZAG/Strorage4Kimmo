@@ -13,7 +13,7 @@ body {background:white;margin:0;width:1400px;font-family:"Segoe UI","Microsoft Y
 .stack-head .i-network {width:30px;height:30px;margin-right:13px}
 .stack-fullname {display:inline;margin-right:9px}
 .stack-print-sub {display:block;color:var(--muted);font-size:17px}
-.stack-bytes,.stack-download,.stack-switch,.stack-peek,.stack-help,.stack-cta,.stack-back {display:none}
+.flow-screen,.flow-choices,.stack-bytes,.stack-download,.stack-switch,.stack-peek,.stack-help,.stack-cta,.stack-back {display:none}
 .stack-layout {display:grid;grid-template-columns:minmax(0,1fr) 345px;align-items:start;gap:0 28px}
 .stack-band span {font-size:16px}
 .stack-stage {background:var(--zone);border-radius:13px}
@@ -41,6 +41,7 @@ body {background:white;margin:0;width:1400px;font-family:"Segoe UI","Microsoft Y
 .stack-print-index a {display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600}
 .stack-print-index b {font:600 14px var(--mono);color:var(--blue)}
 .stack-foot {margin-top:0;padding-top:15px;border:0;font-size:15px}
+.stack-map .flow-print {display:inline}
 .stack-print-address {font:600 15px var(--mono);display:block}
 @media print {
   body {zoom:.8}

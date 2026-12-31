@@ -1,6 +1,7 @@
 {# One topology for the landing page, the lesson dialogs and the print sheet.
    Columns span 0–260, 320–680 and 740–1000. Row centres are 50, 150, …, 750.
    Edges describe relationships, not bytes copied between adjacent boxes. #}
+{% import "playback.html" as play with context %}
 {% set stack = group.children[0].meta.stack %}
 {% set reading = kind == "lesson" %}
 {% set here = stack.lessons[page.meta.number - 1] if reading else none %}
@@ -46,6 +47,7 @@
     </div>
     <p class="stack-print-sub">普通本地文件 · 以内核页缓存和块设备为主线</p>
   </div>
+  <div class="flow-choices">
   <div class="stack-switch" role="group" aria-label="在同一张图上对照不同的读写路径">
     <button type="button" data-path-id="all" aria-pressed="true">全图</button>
     {% for path in stack.paths %}
@@ -53,8 +55,23 @@
       data-nodes="{{ path.nodes | join(' ') }}" data-skip="{{ path.skip | default('') }}">{{ path.label }}</button>
     {% endfor %}
   </div>
+    <button type="button" class="flow-start" data-sample>{{ ui.icon("play") }}播放一次读取</button>
+    <span class="flow-hint">切换场景，逐步看数据的去向</span>
+  </div>
   <div class="stack-layout">
     <button class="stack-peek" type="button"><span>点选组件查看上下游</span><b>看讲解</b>{{ ui.icon("arrow-down") }}</button>
+    <div class="flow-view" hidden>
+      <div class="flow-brief" role="status" aria-atomic="true">
+        <div class="flow-meta"><span data-tone></span><span data-pair></span></div>
+        <strong data-step-title></strong>
+        <p data-step-story></p>
+      </div>
+      {{ play.controls("总图") }}
+      <div class="flow-end">
+        <p data-outcome></p>
+        <button type="button" data-compare-flow><span></span>{{ ui.icon("arrow-right") }}</button>
+      </div>
+    </div>
     <div class="stack-figure">
       <div class="stack-stage" role="group" aria-label="从应用程序到磁盘，数字对应章节。选择组件查看上下游和实验。">
         <div class="stack-band stack-user"><span>用户空间</span></div>
@@ -72,6 +89,11 @@
             {% endif %}
           </div>
           {% endfor %}
+          <svg class="flow-overlay" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">
+            <path class="flow-guide"/><path class="flow-line"/>
+            <path class="flow-tip" d="M-9 -5 L0 0 L-9 5 Z"/>
+            <circle class="flow-packet" r="5"/>
+          </svg>
           {% for node in stack.nodes %}
           <a class="stack-node col-{{ node.col }}{% if node.row == 7 %} on-device{% endif %}{% if node.id in ['mmap','direct','uring'] %} on-branch{% endif %}"
              style="top:{{ (node.row * 100 + 50) / 8 }}%" id="stack-{{ node.id }}" data-node="{{ node.id }}" data-ch="{{ node.chapter }}"
@@ -85,12 +107,15 @@
         <span><i></i>请求主线</span><span><i class="branch"></i>可选路径</span><span><i class="assist"></i>协作或观测</span>
         <span class="stack-numkey"><b>03</b> 章节号</span>
       </div>
+      <div class="flow-key">
+        <span class="ctl">发出请求</span><span class="data">访问数据</span><span class="ok">返回结果</span>
+      </div>
     </div>
     <div class="stack-panel" aria-live="polite" aria-atomic="true">
       <div class="stack-intro">
         <p class="stack-tag">读图指南</p>
         <h3>先顺着中间一列读</h3>
-        <p class="stack-help">点选任意组件，查看它和相邻环节的关系。切换上方场景，对照哪些层参与了这一次操作。</p>
+        <p class="stack-help">先点「播放一次读取」，看第 30 轮的记录怎样从磁盘回到 Python。再点「读命中」，找找哪几层省掉了。想知道某个组件做什么，随时点它。</p>
         <noscript><p>选择组件可以直接进入对应的讲解。</p></noscript>
         <ol class="stack-walk">
           <li><strong>同一份文件，两次用到文件系统</strong><p>VFS 找到具体的读写实现。读未命中或写回时，同一个文件系统还要把文件偏移换成块设备地址。</p></li>
@@ -109,7 +134,7 @@
     </div>
   </div>
   <div class="stack-foot">
-    <span>图示普通本地文件。箭头表示请求关系，SSD 与 HDD 是两种设备示例。<a href="{{ 'linux/blocks/' | url }}#other">容器、网络盘和 tmpfs 怎么看？</a></span>
+    <span>图示普通本地文件。<span class="flow-print">箭头表示请求关系，SSD 与 HDD 是两种设备示例。</span><span class="flow-screen">全图连线表示组件关系，播放时的箭头表示当前动作。实际操作可以重叠，动画时长与性能无关。</span><a href="{{ 'linux/blocks/' | url }}#other">容器、网络盘和 tmpfs 怎么看？</a></span>
     <a class="stack-print-address" href="{{ config.site_url }}linux/#architecture">{{ config.site_url | replace('https://','') }}linux/</a>
   </div>
   {% if not reading %}
@@ -141,6 +166,17 @@
     </div>
   </details>
   {% endif %}
+  {% if not reading %}
+  <noscript>
+    <h3>按步骤看读写</h3>
+    {% for path in stack.paths %}
+    <details class="flow-transcript">
+      <summary>{{ path.label }} · {{ path.question }}</summary>
+      <ol>{% for src,dst,tone,label,note in path.flow %}<li><strong>{{ label | e }}</strong>　{{ note | e }}</li>{% endfor %}</ol>
+    </details>
+    {% endfor %}
+  </noscript>
+  {% endif %}
   {% for node in stack.nodes %}
   <template data-info="node-{{ node.id }}">
     <p class="stack-tag">第 {{ ui.number(node.chapter) }} 篇 · {{ node.name }}</p>
@@ -160,13 +196,25 @@
   {% endfor %}
   {% for path in stack.paths %}
   <template data-info="path-{{ path.id }}">
-    <p class="stack-tag">路径对照 · {{ path.label }}</p>
-    <h3>{{ path.title }}</h3>
+    <h3>{{ path.question }}</h3>
+    <details class="flow-index">
+      <summary>按顺序看全部 {{ path.flow | length }} 步</summary>
+      <ol>{% for src,dst,tone,label,note in path.flow %}
+        <li><button type="button" data-go-step="{{ loop.index0 }}"><span>{{ ui.number(loop.index) }}</span>{{ label | e }}</button></li>
+      {% endfor %}</ol>
+    </details>
+    <details class="flow-context"><summary>这个例子的前提和结果</summary>
     <ol class="stack-walk">
       <li><p>{{ path.start }}</p></li>
       <li><p>{{ path.middle }}</p></li>
       <li><p>{{ path.end }}</p></li>
     </ol>
+    </details>
+    <template data-flow-story data-next-path="{{ path.compare_with }}" data-next-label="{{ path.contrast | e }}" data-finish-text="{{ path.outcome | e }}">
+      {% for src,dst,tone,label,note in path.flow %}
+      <span data-src="{{ src }}" data-dst="{{ dst }}" data-kind="{{ tone }}" data-title="{{ label | e }}">{{ note | e }}</span>
+      {% endfor %}
+    </template>
     <div class="stack-cta">
       <a href="{{ group.children[path.chapter].url | url }}#{{ path.anchor }}">接着看图解 {{ui.icon("arrow-right")}}</a>
       <a href="{{ group.children[path.chapter].url | url }}#lab">动手验证</a>

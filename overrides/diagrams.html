@@ -1,5 +1,6 @@
 {# Diagrams are rendered at build time. The two-column grid keeps labels readable at phone widths. #}
 {% import "ui.html" as ui with context %}
+{% import "playback.html" as play with context %}
 {% set pos = {"L":23, "C":50, "R":77} %}
 {% set icons = {"app":"monitor","meta":"network","service":"server","disk":"database","file":"files","ram":"memory-stick","log":"scroll-text","compute":"cpu","clock":"clock","cache":"layers"} %}
 {% macro legend(sequence=false) -%}
@@ -64,12 +65,7 @@
     </ol>
     {{ legend(true) }}
     <div class="seq-note" hidden>
-      <div class="seq-tools">
-        <span class="seq-pos"></span>
-        <span class="seq-help">点选图中步骤查看说明</span>
-        <button type="button" data-back aria-label="上一步">{{ ui.icon("chevron-left") }}</button>
-        <button type="button" data-next aria-label="下一步">{{ ui.icon("chevron-right") }}</button>
-      </div>
+      {{ play.controls(seq.title) }}
       <div role="status" aria-atomic="true"><b></b><span></span></div>
     </div>
   </div>

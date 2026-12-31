@@ -1,0 +1,23 @@
+{# Shared transport, with real range and select controls for keyboard and touch. #}
+{% import "ui.html" as ui with context %}
+{% macro controls(label, route=false) %}
+<div class="flow-tools" role="group" aria-label="{{ label | e }}播放控制" hidden>
+  <div class="flow-buttons">
+    <button type="button" {{ 'data-prev' if route else 'data-back' }} aria-label="上一步" title="上一步">{{ ui.icon("chevron-left") }}</button>
+    <button type="button" data-play>
+      {{ ui.icon("play") }}{{ ui.icon("pause") }}{{ ui.icon("rotate-ccw") }}<span>播放</span>
+    </button>
+    <button type="button" data-next aria-label="下一步" title="下一步">{{ ui.icon("chevron-right") }}</button>
+    <select aria-label="播放速度" title="播放速度">
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option>
+      <option value="1.5">1.5×</option>
+      <option value="2">2×</option>
+    </select>
+  </div>
+  <div class="flow-scrub">
+    <span class="seq-pos"></span>
+    <input type="range" min="1" max="2" step="1" value="1" aria-label="跳到指定步骤">
+  </div>
+</div>
+{% endmacro %}

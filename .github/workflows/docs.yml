@@ -36,6 +36,9 @@ jobs:
           python scripts/check_diagrams.py
           python scripts/check_linux.py
           python scripts/check_stack.py
+          python scripts/check_reading.py
+          node --check docs/scripts/playback.js
+          node --check docs/scripts/foundations.js
           node --check docs/scripts/guide.js
           node --check docs/scripts/linux.js
           node --check docs/scripts/learning.js

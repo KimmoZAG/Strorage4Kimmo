@@ -39,13 +39,13 @@
   --grid-dot:color-mix(in srgb,var(--muted) 14%,transparent);--gutter:32px;
 }
 [data-theme=dark] .diagram {--ctl:#ffbd79;--ctl-wash:#362b23;--yes:#75dfb7;--yes-wash:#14362f}
-.map-head,.map-name,.map-expand,.map-tabs,.map-legend,.seq-tools {display:flex;align-items:center}
+.map-head,.map-name,.map-expand,.map-tabs,.map-legend {display:flex;align-items:center}
 .map-head {justify-content:space-between;gap:10px;padding:12px 19px;min-height:56px}
 .map-name {font-size:17px;line-height:1.45;font-weight:680;color:var(--ink);gap:9px}
 .map-name .ic {color:var(--blue);width:19px;height:19px}
 .map-expand {color:var(--muted);font-size:14px;gap:6px;padding:4px 7px;margin-right:-5px;min-height:33px;border-radius:5px}
 .map-expand .ic {width:16px;height:16px}
-.map-expand:hover,.seq-tools button:not([aria-disabled=true]):hover {color:var(--blue);background:var(--wash)}
+.map-expand:hover {color:var(--blue);background:var(--wash)}
 .map-tabs {display:grid;grid-template-columns:repeat(3,1fr);margin:0 18px 14px;padding:3px;border-radius:9px;border:1px solid var(--rule);background:var(--soft)}
 .map-tabs button {font-size:15px;font-weight:540;min-height:38px;line-height:1.4;border-radius:6px;color:var(--muted);transition:none}
 .map-tabs button:hover,.map-tabs button[aria-selected=true] {color:var(--blue)}
@@ -131,12 +131,6 @@
 .enhanced .loop-out .msg-label {left:clamp(25%,calc(var(--from-x) + 20% / var(--lanes)),75%)}
 .enhanced .loop-back .msg-label {left:clamp(25%,calc(var(--from-x) - 20% / var(--lanes)),75%)}
 .select-message {position:absolute;inset:0;width:100%;height:100%;border-radius:6px;outline-offset:-2px}
-.seq-tools {gap:7px;margin-bottom:2px;line-height:1.4}
-.seq-pos {font-size:13px;font-weight:600;color:var(--blue);font-variant-numeric:tabular-nums}
-.seq-help {font-size:13px;color:var(--muted);margin-left:6px}
-.seq-tools [data-back] {margin-left:auto}
-.seq-tools button {height:33px;width:37px;display:grid;place-items:center;border-radius:6px;background:var(--panel);border:1px solid var(--rule)}
-.seq-tools button[aria-disabled=true] {cursor:default;opacity:.48}
 .seq-note b {display:block;color:var(--ink);font-size:15px;font-weight:650;margin-bottom:1px}
 .map-bottom {position:relative;border-top:1px solid var(--rule);font-size:14px;padding:0 18px}
 .diagram .map-recap,.diagram .map-recap[open] {margin:0;background:none;border:0;padding:0;font-size:inherit;line-height:1.7}
@@ -194,7 +188,6 @@
   .diagram .map-versus {right:12px}
   .diagram .map-recap dl>div {display:block}
   .diagram .map-recap dt {margin-bottom:2px}
-  .seq-help {font-size:12px}
   .map-node .ic {display:none}
   .map-node {text-align:center}
   .map-node b {font-size:14px}
@@ -208,7 +201,6 @@
   .enhanced .message .msg-label {left:clamp(40%,calc((var(--from-x) + var(--to-x)) / 2),60%)}
 }
 @container (max-width:315px) {
-  .seq-help {display:none}
   .map-panel {padding-inline:6px}
   .map-node b {font-size:13px}
   .map-node small {font-size:12px}

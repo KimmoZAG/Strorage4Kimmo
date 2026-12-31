@@ -1,3 +1,4 @@
+{% import "foundations.html" as basics with context %}
 <div class="wrap reader{% if kind == 'resource' %} reference{% endif %}">
   {% if part %}<aside class="side">{{ ui.side(group) }}</aside>{% endif %}
   <div class="read-core">
@@ -17,13 +18,11 @@
       <a href="{{ 'linux/' | url }}#{{ axis }}">{{ ui.icon('arrow-left') }}{{ {"which-file":"哪份文件的哪一段？", "where-now":"数据在哪里？", "what-returned":"返回保证了什么？"}[axis] }}</a>
       <span>正文约 {{ 3 if page.meta.number in [8,9] else 2 }} 分钟</span>
     </div>
-    {% elif part %}<div class="article-label"><span>{{ "Part " ~ ui.number(part) if part < 4 else "Lab " ~ ui.number(page.meta.number) }}</span><i></i>{{ ui.icon("clock") }}约 {{ page.meta.minutes }} 分钟
-      {% if part == 3 and page.meta.diagrams %}
-        <nav aria-label="本篇图解" class="map-jump">{{ ui.icon("network") }}图解
-        {% for fig in page.meta.diagrams %}<a href="#fig-{{ fig.id }}">{{ fig.name | e }}</a>{% endfor %}
-        </nav>
-      {% endif %}
-    </div>{% endif %}
+    {% elif part in [2,3] %}
+    {{ basics.lead() }}
+    {% elif part %}
+    <div class="article-label"><span>Lab {{ ui.number(page.meta.number) }}</span><i></i>{{ ui.icon("clock") }}约 {{ page.meta.minutes }} 分钟</div>
+    {% endif %}
     <article class="prose">
       {%- if part == 1 -%}
         {%- import "linux.html" as linux with context -%}
@@ -54,6 +53,8 @@
             {{ layers[1] | safe }}
           </div>
         </details>
+      {%- elif part == 2 -%}
+        {{- basics.more(page.content) -}}
       {%- elif part == 3 and page.meta.diagrams -%}
         {%- import "diagrams.html" as plates with context -%}
         {%- set doc = namespace(body=page.content) -%}
@@ -61,7 +62,7 @@
           {%- set marker = '<div data-diagram="' ~ fig.id ~ '"></div>' -%}
           {%- set doc.body = doc.body | replace(marker, plates.render(fig)) -%}
         {%- endfor -%}
-        {{- doc.body | safe -}}
+        {{- basics.more(doc.body) -}}
       {%- else -%}
         {{- page.content -}}
       {%- endif -%}
@@ -70,7 +71,7 @@
       <button class="btn secondary finished" data-finish aria-pressed="false">{{ ui.icon("circle-check") }}<span>标记为已读</span></button>
       <div class="pager">
         {% for prev, dest in [(true, page.previous_page),(false, page.next_page)] %}
-          {% if dest %}<a href="{{ dest.url | url }}"><small>{% if prev %}{{ui.icon("arrow-left")}} 上一页{% else %}下一页 {{ui.icon("arrow-right")}}{% endif %}</small>{{dest.meta.title if part == 1 and dest.meta.part == 1 else dest.title}}</a>{% endif %}
+          {% if dest %}<a href="{{ dest.url | url }}"><small>{% if prev %}{{ui.icon("arrow-left")}} 上一页{% else %}下一页 {{ui.icon("arrow-right")}}{% endif %}</small>{{dest.meta.title if part == 1 and dest.meta.part == 1 else (dest.meta.first_question | default(dest.title))}}</a>{% endif %}
         {% endfor %}
       </div>
       <dialog class="mobile-menu chapters" id="chapters" aria-label="本专题目录">
@@ -83,7 +84,7 @@
     <nav aria-label="本页目录">
       <div>本页目录</div>
       {% for heading in page.toc %}{% for h in heading.children %}
-        {% if part == 1 and loop.index == 3 %}<a class="notes-index" href="#more">选读与实验</a>{% endif %}
+        {% if part in [1,2,3] and loop.index == 3 %}<a class="notes-index" href="#more">{{ "选读与实验" if part == 1 else ("选读与实测" if part == 2 else "选读与图解") }}</a>{% endif %}
         <a href="{{ h.url }}">{{ h.title | striptags }}</a>
       {% endfor %}{% endfor %}
       <a class="to-top" href="#main">{{ui.icon("arrow-up")}}回到顶部</a>

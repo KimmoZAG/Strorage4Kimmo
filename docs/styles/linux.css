@@ -46,13 +46,13 @@
 /* Route and shared interactive readouts */
 .io-widget {background:var(--panel);border:1px solid var(--rule);border-radius:14px;container-type:inline-size;position:relative;
   margin:24px 0 29px;padding:0;--pad:20px;--io-ok:color-mix(in srgb,var(--ok) 9%,var(--panel));font-size:16px;line-height:1.65}
-.io-head,.io-tabs,.io-controls,.io-controls button,.io-look,.io-verdict,.io-node,.io-info a,.io-bypass,.result-actions {display:flex;align-items:center}
+.io-head,.io-tabs,.io-look,.io-verdict,.io-node,.io-info a,.io-bypass,.result-actions {display:flex;align-items:center}
 .io-head {color:var(--ink);font-weight:680;gap:9px;padding:15px var(--pad);font-size:17px}
 .io-head>.ic {width:19px;height:19px;color:var(--blue)}
 .io-head>span:last-child {font-weight:450;font-size:13px;color:var(--muted);margin-left:auto}
 .io-tabs {font-size:15px;background:var(--soft);border:1px solid var(--rule);border-radius:10px;padding:3px;gap:2px;margin-inline:var(--pad)}
 .io-tabs button {flex:1 1 0;color:var(--muted);border-radius:7px;min-height:38px;line-height:1.5;padding:3px 0;transition:none}
-.io-tabs button:hover,.io-controls button:hover,.io-command button:hover {color:var(--blue)}
+.io-tabs button:hover,.io-command button:hover {color:var(--blue)}
 .io-tabs button:is([aria-selected=true],[aria-pressed=true]) {color:var(--blue);background:var(--panel);font-weight:660;box-shadow:0 1px 4px #0f234617}
 .io-path-title {text-align:center;color:var(--ink);font-size:15px;font-weight:610;line-height:1.6;margin:15px var(--pad)}
 .io-split {margin:0 var(--pad) 16px}
@@ -92,10 +92,7 @@
 .prose .io-info a {font-size:14px;text-decoration:none;gap:5px;min-height:32px;margin-top:9px;width:fit-content}
 .prose .io-info a:hover {text-decoration:underline}
 .io-info a .ic {width:15px;height:15px}
-.io-controls {gap:11px}
-.io-controls button,.result-actions button {flex:1;min-height:37px;justify-content:center;font-size:14px;border:1px solid var(--rule);border-radius:7px;background:var(--panel);gap:4px;color:var(--blue)}
-.io-controls button[aria-disabled=true] {color:var(--muted);cursor:default;background:transparent}
-.io-controls button .ic {width:16px;height:16px}
+.result-actions button {flex:1;min-height:37px;justify-content:center;font-size:14px;border:1px solid var(--rule);border-radius:7px;background:var(--panel);gap:4px;color:var(--blue)}
 .io-verdict {font-size:14px;font-weight:570;gap:8px;color:var(--ok);padding:12px var(--pad);border-top:1px solid var(--rule)}
 .io-route:not(.io-ready) .io-info {padding:16px 0;border-top:1px solid var(--rule)}
 .io-route:not(.io-ready) .io-path-title {text-align:left;font-size:18px}
@@ -227,7 +224,7 @@
   .io-download .ic {display:none}
 }
 @media print{
-  .io-tabs,.io-controls,.io-trace-link,.io-jump,.range-tools,.io-node,.result-import,.io-command button {display:none!important}
+  .io-tabs,.io-trace-link,.io-jump,.range-tools,.io-node,.result-import,.io-command button {display:none!important}
   .io-ready .io-rail {display:none}
   .io-route .io-path[hidden],.io-ready .io-split,.io-active .io-info[hidden] {display:block!important}
   .io-info {break-inside:avoid;margin:10px 0}

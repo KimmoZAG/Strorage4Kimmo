@@ -16,6 +16,7 @@
     nav.setAttribute('role', 'tablist');
     nav.setAttribute('aria-label', '读写路径');
     function switchPath(index, user = false) {
+      window.StoragePlayer.stop();
       paths.forEach((p, i) => {
         p.hidden = i !== index;
         tabs[i].tabIndex = i === index ? 0 : -1;
@@ -29,31 +30,24 @@
       const info = many(path, '.io-info');
       const panel = one(path, '.io-panel');
       const active = one(panel, '.io-active');
-      const prev = one(panel, '[data-prev]');
-      const next = one(panel, '[data-next]');
-      let current = 0;
       function show(n, user = false) {
-        if (n < 0 || n >= nodes.length) return;
-        current = n;
         nodes.forEach((node, k) => {
           node.setAttribute('aria-pressed', String(n === k));
           node.classList.toggle('passed', k < n);
           info[k].hidden = k !== n;
         });
-        prev.setAttribute('aria-disabled', String(!n));
-        next.setAttribute('aria-disabled', String(n === nodes.length - 1));
         if (user) save(n ? info[n].id : path.id);
       }
       nodes.forEach((button, k) => {
         button.hidden = false;
         active.append(info[k]);
-        button.onclick = () => show(k, true);
+        button.onclick = () => player.seek(k);
       });
-      show(0);
-      stages.push(show);
       panel.hidden = false;
-      prev.onclick = () => show(current - 1, true);
-      next.onclick = () => show(current + 1, true);
+      const player = window.StoragePlayer.mount(one(panel, '.flow-tools'), {
+        length:nodes.length, render:show, duration:5900
+      });
+      stages.push(player.seek);
       tab.setAttribute('role', 'tab');
       path.setAttribute('role', 'tabpanel');
       path.setAttribute('aria-labelledby', tab.id);

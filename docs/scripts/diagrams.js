@@ -7,23 +7,23 @@
   function enhanceMessages(seq) {
     const messages = [...seq.querySelectorAll('.message')];
     const notes = seq.querySelector('.seq-note');
-    const back = notes.querySelector('[data-back]');
-    const next = notes.querySelector('[data-next]');
-    const position = notes.querySelector('.seq-pos');
+    const lanes = [...seq.querySelectorAll('.lanes span')];
     const actor = notes.querySelector('[role=status] b');
     const detail = notes.querySelector('[role=status] span');
     const buttons = [];
-    let current = 0;
-    function show(index) {
-      current = index;
+    let path;
+    function show(current) {
       buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
-      const msg = messages[index];
-      position.textContent = '第 ' + (current + 1) + ' / ' + messages.length + ' 步';
+      const msg = messages[current];
+      path = msg.querySelector('.signal');
+      const from = (parseInt(msg.style.getPropertyValue('--from'),10) - 50) / 100;
+      const to = (parseInt(msg.style.getPropertyValue('--to'),10) - 50) / 100;
+      lanes.forEach((el,i) => {
+        el.classList.toggle('sending', i === from);
+        el.classList.toggle('receiving', i === to);
+      });
       actor.textContent = msg.querySelector('.actors').textContent;
       detail.textContent = msg.querySelector('.explain').textContent;
-      // Keep keyboard focus on the navigation button at both ends of the sequence.
-      back.setAttribute('aria-disabled', String(index === 0));
-      next.setAttribute('aria-disabled', String(index === messages.length - 1));
     }
     messages.forEach((msg, i) => {
       const select = document.createElement('button');
@@ -31,17 +31,31 @@
       select.className = 'select-message';
       select.setAttribute('aria-label', '第 ' + (i + 1) + ' 步，' + msg.querySelector('.actors').textContent +
         '，' + msg.querySelector('.msg-label').lastChild.textContent);
-      select.addEventListener('click', () => show(i));
+      select.addEventListener('click', () => player.seek(i));
       msg.append(select);
       buttons.push(select);
     });
-    next.onclick = () => {if (current + 1 < messages.length) show(current + 1)};
-    back.onclick = () => {if (current) show(current - 1)};
-    show(0);
     notes.hidden = false;
+    const player = window.StoragePlayer.mount(notes.querySelector('.flow-tools'), {
+      length:messages.length, render:show,
+      progress(fraction) {
+        path.style.setProperty('--travel', (fraction * 100) + '%');
+        path.classList.toggle('sending', fraction < 1);
+      },
+      // Keep all lanes and the controls in view on a phone when possible.
+      onPlay() {
+        const box = seq.getBoundingClientRect();
+        const dialog = seq.closest('dialog');
+        const top = dialog ? dialog.querySelector('.map-head').getBoundingClientRect().bottom
+          : document.querySelector('.mast').getBoundingClientRect().bottom;
+        const bottom = dialog ? dialog.getBoundingClientRect().bottom : innerHeight;
+        if (box.top < top || box.bottom > bottom) seq.scrollIntoView({block:'start'});
+      }
+    });
   }
 
   function zoom(fig, toggle) {
+    window.StoragePlayer.stop();
     const opened = fig.closest('dialog');
     if (opened) {opened.close(); return}
     const dialog = document.createElement('dialog');
@@ -94,6 +108,7 @@
     const panels = [...fig.querySelectorAll('.map-panel')];
     const expand = fig.querySelector('.map-expand');
     const select = (n, fromUser = false) => {
+      window.StoragePlayer.stop();
       tabs.forEach((tab, i) => {
         tab.setAttribute('aria-selected', String(i === n));
         tab.tabIndex = i === n ? 0 : -1;
@@ -133,7 +148,12 @@
   }
   function reveal() {
     const resolve = finders.get(location.hash);
-    if (resolve) resolve().scrollIntoView({block:'start'});
+    if (resolve) {
+      const fig = resolve();
+      const notes = fig.closest('details.lesson-more');
+      if (notes) notes.open = true;
+      fig.scrollIntoView({block:'start'});
+    }
   }
   window.addEventListener('hashchange', reveal);
   window.addEventListener('load', reveal);

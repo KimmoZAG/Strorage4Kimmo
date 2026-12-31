@@ -1,0 +1,133 @@
+{% import "ui.html" as ui with context %}
+{% import "playback.html" as play with context %}
+
+{% macro hardware() %}
+<figure class="first-figure load-picture" aria-labelledby="load-caption">
+  <figcaption id="load-caption">读完同一份训练集 <code>1 GiB</code></figcaption>
+  <div class="sample-options" role="group" aria-label="每次请求的数据量">
+    {% for size in ["4 KiB","64 KiB","1 MiB"] %}
+    <button type="button" aria-pressed="{{ 'true' if loop.first else 'false' }}" data-size="{{ [4,64,1024][loop.index0] }}">{{ size }}</button>
+    {% endfor %}
+  </div>
+  <div class="load-sketch" aria-hidden="true">
+    {% for i in range(256) %}<i></i>{% endfor %}
+  </div>
+  <div class="load-result" role="status" aria-atomic="true">
+    <strong>262,144 次</strong>
+    <span>每次读 4 KiB，图中这段需要 256 次。</span>
+  </div>
+  <p>每个方格代表一次请求。图中只画开头 1 MiB，数字是读完 1 GiB 的程序请求数。Linux 还可能合并、拆分或提前读。</p>
+  <a href="{{ 'hardware/metrics/' | url }}">次数怎样影响等待？ {{ ui.icon("arrow-right") }}</a>
+</figure>
+{% endmacro %}
+
+{% macro publication() %}
+<figure class="first-figure release-picture" aria-labelledby="release-caption">
+  <figcaption id="release-caption">训练现在启动，会读到什么？</figcaption>
+  <div class="release-set" aria-hidden="true">
+    {% for version in [29,30] %}
+    <div class="release-pack">
+      <span>第 {{ version }} 版</span>
+      {% for n in range(4) %}<i{{ ' class="present"' | safe if version == 29 or n < 2 else '' }}>{{ ui.icon("file") }}{{ loop.index }}</i>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="release-results" role="status" aria-atomic="true">
+    <strong>新版只传了两份</strong>
+    <div><span>扫描新版目录</span><b>第 30 版 · 缺两份</b></div>
+    <div><span>按发布清单读</span><b>第 29 版 · 完整</b></div>
+    <p>旧清单仍然有效。训练可以继续使用完整的第 29 版。</p>
+  </div>
+  {{ play.controls("发布一批数据") }}
+  <a href="{{ 'systems/objects/' | url }}">怎样在对象存储里做到？ {{ ui.icon("arrow-right") }}</a>
+</figure>
+{% endmacro %}
+
+{% macro recall() %}
+<section class="first-recall" aria-label="合上页面前，试着回答一个问题">
+  <h3>第一遍读到这里就够了</h3>
+  {% if part == 2 %}
+  <p>给你一个慢任务，先能说出它每次拿多少、时间花在等待还是传输、坏了哪一份最难恢复。接口缩写和规格表可以等选盘时再查。</p>
+  <details>
+    <summary>训练很慢，朋友推荐一块顺序读取速度翻倍的盘。你先问什么？{{ ui.icon("chevron-down") }}</summary>
+    <p>先看程序究竟在等什么。反复随机读小图，可能更在乎每次等多久。图片都在内存里，瓶颈也可能是解码。只有大量等待确实花在连续读盘上，这个指标才有说服力。</p>
+  </details>
+  <nav aria-label="把三部分接起来">
+    <a href="{{ 'linux/' | url }}#stack-path-cold">回看一次真正的读盘</a>
+    <a href="{{ 'systems/' | url }}#first-read">换成几台机器会怎样？{{ ui.icon("arrow-right") }}</a>
+  </nav>
+  {% else %}
+  <p>能给新同事解释一遍谁知道位置、谁实际传数据、哪一步让整批生效、失败后还能用哪一版，就可以先停了。系统名字和内部算法留到有具体问题时再查。</p>
+  <details>
+    <summary>四份都传完了，发布者却在改版本号之前停机。训练会拿到半批吗？{{ ui.icon("chevron-down") }}</summary>
+    <p>按这套约定不会。读者仍从旧记录找到完整的上一版。新文件占了空间，还没有被选作这次训练的输入。</p>
+  </details>
+  <nav aria-label="沿着发布问题读">
+    <a href="{{ 'systems/objects/' | url }}">先看一批数据怎样发布</a>
+    <a href="{{ 'systems/raft/' | url }}">两个发布者争着更新呢？{{ ui.icon("arrow-right") }}</a>
+  </nav>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro questions(section) %}
+{% if part == 2 %}
+{% set shelves = [("看懂自己的读写",[1,2,7]), ("判断换盘是否有用",[3,4]), ("保护重要数据",[5,6])] %}
+{% else %}
+{% set shelves = [("文件和记录放在哪里",[1,3,4,7,8]), ("谁决定哪一版生效",[2,5,6,9,11]), ("用在自己的数据任务里",[10,12,13])] %}
+{% endif %}
+<section class="reading-questions" aria-labelledby="questions">
+  <div class="section-title">
+    <h2 id="questions">有疑问时，再挑一篇</h2>
+    <a href="{{ section.children[1].url | url }}" data-continue="{{ section.children[0].url }}"><span>从第一篇读起</span>{{ ui.icon("arrow-right") }}</a>
+  </div>
+  <p>先选最像你手头问题的一篇，正文约两分钟。{% if part == 2 %}需要选盘、测速度或规划故障恢复时，再展开计算和实验。{% else %}遇到想追的细节，可以直接播放这套系统的读写流程。{% endif %}</p>
+  <div class="question-groups">
+    {% for label, numbers in shelves %}
+    <div>
+      <h3>{{ label }}</h3>
+      {% for n in numbers %}
+      {% set lesson = section.children[n] %}
+      <a data-item="{{ lesson.url }}" href="{{ lesson.url | url }}"><span class="ordinal">{{ ui.number(n) }}</span><span>{{ lesson.meta.first_question | e }}</span>{{ ui.icon("chevron-right") }}</a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}
+
+{% macro lead() %}
+{% set axes = {"shape":"一次读多少，要等多少次？","motion":"设备在忙着做什么？",
+  "failure":"出故障后，还能保住什么？","find":"读者到哪里找数据？","publish":"哪一步让新版生效？"} %}
+<div class="lesson-lead">
+  <a href="{{ group.children[0].url | url }}#{{ page.meta.focus_on }}">{{ ui.icon('arrow-left') }}{{ axes[page.meta.focus_on] }}</a>
+  <span>正文约 2 分钟</span>
+</div>
+{% endmacro %}
+
+{% macro more(body) %}
+  {% set parts = body | split('<div data-reading-more></div>') %}
+  {{ parts[0] | safe }}
+  {% if part == 3 %}
+  <nav class="scene-links" aria-label="按系统选看图解与读写流程">
+    {% for fig in page.meta.diagrams %}
+    <div>
+      <span class="watch-question">{{ fig.watch | e }}</span>
+      <a href="#fig-{{ fig.id }}">{{ ui.icon("network") }}{{ fig.name | e }} 架构图</a>
+      <a href="#fig-{{ fig.id }}-read" data-start-steps aria-label="播放{{ fig.name | e }}读取流程">{{ ui.icon("play") }}读取</a>
+      <a href="#fig-{{ fig.id }}-write" data-start-steps aria-label="播放{{ fig.name | e }}写入流程">{{ ui.icon("play") }}写入</a>
+    </div>
+    {% endfor %}
+  </nav>
+  {% else %}
+  <div class="lesson-tools">
+    <a href="#{{ page.meta.try_first[0] }}">{{ ui.icon("calculator") }}{{ page.meta.try_first[1] }}{{ ui.icon("arrow-right") }}</a>
+  </div>
+  {% endif %}
+  <details class="lesson-more" id="more">
+    <summary><span><small>按需选读 · 约 {{ page.meta.minutes }} 分钟</small>{{ page.meta.more | e }}</span></summary>
+    <div class="lesson-notes">
+      {{ parts[1] | safe }}
+    </div>
+  </details>
+{% endmacro %}

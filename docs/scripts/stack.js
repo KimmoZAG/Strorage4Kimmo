@@ -27,6 +27,134 @@
   let selected = 'all';
   let current = pin;
 
+  // The grey graph shows connectivity. The coloured arrow is a timed event:
+  // commands, DMA traffic and completion messages can follow different paths.
+  const view = one('.flow-view');
+  const canvas = one('.stack-canvas');
+  const line = one('.flow-line');
+  const tip = one('.flow-tip');
+  const packet = one('.flow-packet');
+  const tools = one('.flow-tools');
+  const pair = one('[data-compare-flow]');
+  const sample = one('[data-sample]');
+  const tones = {ctl:'请求', data:'数据', ok:'确认'};
+  const name = el => el.querySelector('span').textContent;
+  let player, source, destination, distance, fraction = 1;
+
+  function travel(t) {
+    fraction = t;
+    if (!source || !distance) return;
+    const point = line.getPointAtLength(t * distance);
+    packet.setAttribute('cx', point.x);
+    packet.setAttribute('cy', point.y);
+    packet.style.opacity = t < 1 ? '1' : '0';
+    line.style.strokeDashoffset = distance * (1 - t);
+  }
+  function drawArrow() {
+    if (!source || !canvas.clientWidth) return;
+    // Use the open corridors between columns. Long returns never run over a label.
+    const base = canvas.getBoundingClientRect();
+    const box = node => {
+      const rect = node.getBoundingClientRect();
+      return {
+        x:rect.left + rect.width / 2 - base.left, y:rect.top + rect.height / 2 - base.top,
+        w:rect.width / 2, h:rect.height / 2,
+        col:node.classList.contains('col-0') ? 0 : node.classList.contains('col-1') ? 1 : 2
+      };
+    };
+    const a = box(source), b = box(destination);
+    const dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+    let points;
+    if (a.col === b.col && Math.abs(a.y - b.y) < base.height * .14) {
+      points = [[a.x, a.y + dy * a.h], [b.x, b.y - dy * b.h]];
+    } else if (Math.abs(a.y - b.y) < 1 && Math.abs(a.col - b.col) === 1) {
+      points = [[a.x + dx * a.w, a.y], [b.x - dx * b.w, b.y]];
+    } else {
+      const lane = (p, q) => (p.col === 0 || (p.col === 1 && q.col !== 2) ? .29 : .71) * base.width;
+      const x = lane(a, b), z = lane(b, a);
+      points = [[a.x + Math.sign(x - a.x) * a.w, a.y], [x, a.y]];
+      if (x !== z) {
+        const crossing = a.y + (dy || -1) * base.height / 16;
+        points.push([x, crossing], [z, crossing]);
+      }
+      points.push([z, b.y], [b.x + Math.sign(z - b.x) * b.w, b.y]);
+    }
+    const d = 'M' + points.map(p => p.join(' ')).join(' L');
+    line.setAttribute('d', d);
+    one('.flow-guide').setAttribute('d', d);
+    distance = line.getTotalLength();
+    line.style.strokeDasharray = distance + ' ' + distance;
+    const [x,y] = points.at(-1), [prevX,prevY] = points.at(-2);
+    const angle = Math.atan2(y - prevY, x - prevX) * 180 / Math.PI;
+    tip.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + angle + ')');
+    travel(fraction);
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(drawArrow).observe(canvas);
+  else window.addEventListener('resize', drawArrow);
+
+  function setPath(path) {
+    player?.pause();
+    source = destination = player = null;
+    board.classList.toggle('showing-flow', !!path);
+    view.hidden = !path;
+    for (const node of nodes) delete node.dataset.cursor;
+    if (!path) return;
+    const story = detail.querySelector('[data-flow-story]');
+    const steps = [...story.content.children];
+    const index = one('.flow-index');
+    const jumps = list('[data-go-step]');
+    index.ontoggle = () => { if (index.open) player?.pause(); };
+    jumps.forEach((button, i) => {
+      button.onclick = () => {
+        player.seek(i);
+        index.open = false;
+        toTop();
+        tools.querySelector('[data-play]').focus({preventScroll:true});
+      };
+    });
+    pair.querySelector('span').textContent = story.dataset.nextLabel;
+    one('[data-outcome]').textContent = story.dataset.finishText;
+    pair.onclick = () => begin(story.dataset.nextPath, true);
+    player = window.StoragePlayer.mount(tools, {
+      length:steps.length, progress:travel, duration:4100,
+      onPlay() { index.open = false; },
+      render(i) {
+        const step = steps[i];
+        const {src, dst, kind, title} = step.dataset;
+        for (const [n, button] of jumps.entries()) {
+          if (n === i) button.setAttribute('aria-current', 'step');
+          else button.removeAttribute('aria-current');
+        }
+        if (source) delete source.dataset.cursor;
+        if (destination) delete destination.dataset.cursor;
+        source = byId.get(src);
+        destination = byId.get(dst);
+        source.dataset.cursor = 'source';
+        destination.dataset.cursor = 'destination';
+        board.dataset.action = kind;
+        view.classList.toggle('last-step', i === steps.length - 1);
+        one('[data-tone]').textContent = tones[kind];
+        one('[data-pair]').textContent = name(source) + ' → ' + name(destination);
+        one('[data-step-title]').textContent = title;
+        one('[data-step-story]').textContent = step.textContent;
+        drawArrow();
+      }
+    });
+  }
+  function begin(key, immediate = false) {
+    select('path-' + key, true);
+    toTop();
+    if (immediate) tools.querySelector('[data-play]').focus({preventScroll:true});
+    if (immediate || !window.StoragePlayer.reduced) player.start();
+  }
+  document.querySelector('[data-open-flow]')?.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    begin('cold', true);
+  });
+  sample.addEventListener('click', () => begin('cold', true));
+  dialog?.addEventListener('close', () => player?.pause());
+
   function select(id, save = false) {
     const target = byId.get(id);
     const path = options.find(p => id === 'path-' + p.dataset.pathId);
@@ -74,6 +202,7 @@
         ? target.querySelector('strong').textContent + ' · ' + target.querySelector('small').textContent
         : detail.querySelector('h3').textContent;
     }
+    setPath(path);
     if (dialog) {
       overview.hash = deepLink(selected);
       one('[data-permalink]').href = overview.href;
@@ -101,7 +230,8 @@
   for (const button of options) {
     button.addEventListener('click', () => {
       const key = button.dataset.pathId;
-      select(key === 'all' ? key : 'path-' + key, true);
+      if (key === 'all') select('all', true);
+      else begin(key);
     });
   }
   function toTop() {
@@ -153,6 +283,7 @@
     });
     const restore = () => {
       const hash = location.hash;
+      player?.pause();
       if (hash === '#same-bytes') {
         example.open = true;
         requestAnimationFrame(() => example.scrollIntoView({block:'start'}));

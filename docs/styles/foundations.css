@@ -1,0 +1,89 @@
+/* Share the reading measure, typography and two-question layout with Linux. */
+.primer-catalog {max-width:var(--measure)}
+.primer-catalog .crumbs {min-height:0;padding:21px 0}
+.primer-catalog .cat-top {padding:0 0 28px;border-bottom:1px solid var(--rule)}
+.primer-catalog .cat-top .eyebrow {display:none}
+.primer-catalog .cat-top h1 {font-size:clamp(29px,3vw,39px)}
+.primer-catalog .cat-top p {margin-top:6px;font-size:16px}
+.primer-catalog .cat-top .btn {font-size:14px;margin:0;height:42px;padding-inline:17px;gap:8px}
+.primer-catalog .cat-actions {flex-wrap:nowrap;gap:8px}
+.primer-catalog .first-rest strong {font-weight:650}
+.primer-catalog .first-figure {margin-bottom:14px}
+.primer-catalog .first-figure p {margin:12px 0}
+.primer-catalog .first-figure>a {min-height:39px}
+.primer-catalog .first-recall nav .ic {width:16px;height:16px;vertical-align:middle}
+.first-figure :is(button,select) {line-height:1.4}
+.sample-options {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sample-options button {font:600 14px/1.4 var(--mono);padding:9px 3px;background:var(--soft);border-radius:7px;color:var(--body)}
+.sample-options button:hover {color:var(--deep);background:var(--wash)}
+.sample-options button[aria-pressed=true] {background:var(--blue);color:var(--panel)}
+.load-sketch {
+  --across:16;display:grid;grid-template-columns:repeat(var(--across),1fr);gap:3px;
+  background:var(--soft);margin:17px 0 10px;border-radius:8px;padding:6px;height:164px;
+}
+.load-sketch i {background:color-mix(in srgb,var(--blue) 72%,var(--panel));border-radius:2px}
+.load-result {display:grid;gap:3px;line-height:1.65}
+.load-result strong {color:var(--deep);font-weight:700;font-size:23px;font-variant-numeric:tabular-nums}
+.load-result span {color:var(--body);font-size:14px;min-height:3.3em}
+.load-picture p {border-top:1px solid var(--rule);padding-top:11px}
+.release-picture figcaption {justify-content:center}
+.release-set {display:grid;gap:9px}
+.release-pack {display:grid;grid-template-columns:auto repeat(4,1fr);gap:6px;align-items:center;color:var(--muted);font-weight:550;font-size:14px}
+.release-pack i {display:flex;align-items:center;justify-content:center;height:40px;gap:3px;font:600 13px/1.4 var(--mono);border:1px dashed var(--rule);border-radius:7px}
+.release-pack i>.ic {width:14px;height:16px}
+.release-pack .present {background:var(--soft);color:var(--body);border-style:solid}
+.release-pack i:not(.present) {color:transparent}
+.release-pack:last-child .present {background:var(--wash);color:var(--deep);border-color:color-mix(in srgb,var(--blue) 30%,var(--rule))}
+.release-results {margin:15px 0 10px;text-align:left;padding:13px 14px 8px;border-radius:10px;background:var(--soft)}
+.release-results strong {display:block;color:var(--ink);margin-bottom:7px;font-size:16px}
+.release-results div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1px 5px;font-size:14px;line-height:1.85}
+.release-results b {font-weight:600;color:var(--ok)}
+.release-results div:first-of-type b {color:var(--body)}
+.release-picture[data-phase="1"] .release-results div:first-of-type b {color:var(--amber)}
+.primer-catalog .release-results p {border-top:1px solid var(--rule);padding-top:7px;margin:8px 0 0;min-height:5.7em;line-height:1.65}
+.release-picture .flow-tools {margin:12px 0 6px}
+.primer-catalog .cat-links {margin-top:12px}
+.prose .lesson-tools>a,.scene-links a {display:flex;gap:7px;align-items:center;color:var(--blue);font-weight:550;min-height:36px}
+.scene-links {margin:28px 0 6px;font-size:15px}
+.watch-question {grid-column:1 / -1;font-size:15px;line-height:1.6;color:var(--ink);font-weight:550}
+.scene-links>div {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 15px;padding:14px 0 9px;border-top:1px solid var(--rule)}
+.scene-links .ic,.lesson-tools>a>.ic {width:16px;height:16px;flex:none}
+.scene-links a:not(:first-child) .ic {width:14px;height:14px}
+.prose .scene-links a {text-decoration:none}
+.prose .scene-links a:hover {text-decoration:underline;text-underline-offset:4px}
+.no-js .scene-links .i-play {display:none}
+@media(max-width:1070px) {
+  .primer-catalog .cat-top .btn {padding-inline:12px}
+}
+@media(max-width:980px) {
+  .primer-catalog .cat-top {display:block}
+  .primer-catalog .cat-actions {padding-top:17px;flex-wrap:wrap}
+}
+@media(max-width:720px) {
+  .primer-catalog .crumbs {padding:15px 0}
+  .primer-catalog .cat-top {padding-bottom:20px}
+  .primer-catalog .cat-top p {font-size:15px}
+  .primer-catalog .cat-top .btn {font-size:13px;height:39px;padding-inline:10px;gap:5px}
+  .primer-catalog .cat-actions {gap:6px}
+  .scene-links {font-size:14px}
+  .scene-links>div {gap:3px 12px}
+  .watch-question {font-size:14px}
+}
+@media(max-width:400px) {
+  .primer-catalog .cat-top .btn .ic {display:none}
+  .scene-links>div {gap:2px 9px}
+  .scene-links a {gap:3px}
+  .scene-links a:first-child .ic {display:none}
+  .release-pack {gap:4px;font-size:13px}
+  .release-pack i {height:34px}
+  .release-results {padding-inline:10px}
+  .release-results div,.primer-catalog .release-results p {font-size:13px}
+}
+@media(max-width:350px) {
+  .release-pack i>.ic {display:none}
+  .release-results div {font-size:12px}
+  .scene-links a {font-size:13px}
+}
+@media print {
+  .scene-links,.sample-options {display:none}
+}

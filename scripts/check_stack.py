@@ -41,11 +41,24 @@ def check():
 
     paths = {p["id"]: p for p in stack["paths"]}
     require(len(paths) == len(stack["paths"]), "duplicate path id")
+    total = 0
     for key, path in paths.items():
         active = set(path["nodes"])
         require(active <= names and len(active) == len(path["nodes"]), key + ": check node list")
         require(f'id="stack-path-{key}"' in index and f'data-info="path-{key}"' in index, key + ": missing path")
         require(all(path.get(field) for field in ("start", "middle", "end")), key + ": missing path text")
+        require(all(path.get(field) for field in ("question", "outcome", "contrast")),
+                key + ": missing playback explanation")
+        require(path["compare_with"] in paths and path["compare_with"] != key, key + ": bad follow-up")
+        flow = path["flow"]
+        require({v for step in flow for v in step[:2]} == active, key + ": playback differs from map")
+        for src, dst, kind, title, note in flow:
+            require(src != dst and kind in {"ctl", "data", "ok"}, key + ": bad action")
+            require(bool(title.strip()) and bool(note.strip()), key + ": empty explanation")
+        begin, end = ("cache", "cache") if key == "back" else ("app", "app")
+        require(flow[0][0] == begin and flow[-1][1] == end, key + ": incomplete round trip")
+        require(any(step[2] == "data" for step in flow), key + ": no data transfer")
+        total += len(flow)
         links = [(a, b) for a, b in edges if a in active and b in active and path.get("skip") != f"{a}-{b}"]
         reached = {path["nodes"][0]}
         for _ in range(len(active)):
@@ -66,8 +79,25 @@ def check():
         require(must <= active and not avoid & active, "unexpected route for " + key)
     require(paths["map"].get("skip") == "fs-cache", "mapped example must go via mmap")
 
+    for route, via in {
+        "cold": [("dma", "cache", "data"), ("completion", "cache", "ok"), ("cache", "app", "data")],
+        "direct": [("dma", "app", "data"), ("completion", "app", "ok")],
+        "write": [("app", "buffer", "data"), ("buffer", "cache", "data"), ("cache", "app", "ok")],
+        "sync": [("cache", "dma", "data"), ("device", "sync", "ok"), ("sync", "app", "ok")],
+    }.items():
+        # Preserve the difference between returning bytes and reporting completion.
+        actions = [tuple(step[:3]) for step in paths[route]["flow"]]
+        require([a for a in actions if a in via] == via, route + ": unexpected order of events")
+
+    def verify_player(page, name):
+        require(page.count("data-flow-story ") == len(paths) and page.count("data-src=") == total,
+                name + ": missing animation steps")
+        require("scripts/playback.js" in page and "flow-overlay" in page, name + ": missing player")
+
+    verify_player(index, "overview")
     for n, (slug, _, _) in enumerate(articles, 1):
         html = read(SITE / "linux" / slug / "index.html")
+        verify_player(html, slug)
         pin = pins[n - 1][0]
         require(pin in {v["id"] for v in entries if v["chapter"] == n}, slug + ": bad pin")
         require(f'data-current="{pin}"' in html and html.count("data-open-stack") == 2, slug + ": location")
@@ -84,7 +114,7 @@ def check():
         else:
             require(data.startswith(b"%PDF") and data.rstrip().endswith(b"%%EOF"), "invalid PDF")
     print(f"OK: Linux overview with {len(names)} nodes, {len(edges)} connections, "
-          f"{len(paths)} examples and {len(pins)} lesson locations")
+          f"{len(paths)} examples, {total} animated steps and {len(pins)} lesson locations")
 
 
 if __name__ == "__main__":

@@ -1,20 +1,25 @@
-<div class="wrap catalog{% if part == 1 %} stack-catalog{% endif %}">
+<div class="wrap catalog{% if part == 1 %} stack-catalog{% elif part in [2,3] %} primer-catalog{% endif %}">
   <div class="crumbs"><a href="{{ base_url }}/">首页</a>{{ ui.icon("chevron-right") }}{% if part %}<a href="{{ 'contents/' | url }}">全部章节</a>{{ ui.icon("chevron-right") }}{% endif %}<span>{{ title }}</span></div>
-  {% if part == 1 %}
+  {% if part in [1,2,3] %}
     {% import "learning.html" as learn with context %}
+    {% import "foundations.html" as basics with context %}
     {% set intro = page.content | split('<div data-first-read></div>') %}
   {% endif %}
   <div class="cat-top">
     <div>
       {% if part %}<div class="eyebrow"><span></span>{{ "Part " ~ ui.number(part) if part < 4 else "Storage Labs" }}</div>{% endif %}
-      {% if part == 1 %}{{ intro[0] | safe }}{% else %}{{ page.content }}{% endif %}
-      {% if part == 1 %}</div><div>{% endif %}
+      {% if part in [1,2,3] %}{{ intro[0] | safe }}{% else %}{{ page.content }}{% endif %}
+      {% if part in [1,2,3] %}</div><div>{% endif %}
       {% if part %}
       <div class="cat-actions">
         {% if part == 1 %}
         <a class="btn secondary" href="#questions">{{ ui.icon("book-open") }}按问题读</a>
         <a class="btn secondary" href="#architecture">{{ ui.icon("network") }}架构总图</a>
+        <a class="btn secondary play-route" href="#stack-path-cold" data-open-flow>{{ ui.icon("play") }}播放读写</a>
         <a class="btn secondary" href="#experiments">{{ ui.icon("square-terminal") }}分层实验</a>
+        {% elif part in [2,3] %}
+        <a class="btn secondary" href="#questions">{{ ui.icon("book-open") }}按问题读</a>
+        {% if part == 2 %}<a class="btn secondary" href="{{ 'linux/' | url }}#stack-path-cold">{{ ui.icon("network") }}读盘路径</a>{% endif %}
         {% else %}
         <a class="btn primary" href="{{ group.children[1].url | url }}" data-continue="{{ group.children[0].url }}"><span>{{ "开始阅读" if part < 4 else "开始实验" }}</span>{{ ui.icon("arrow-right") }}</a>
         {% endif %}
@@ -23,9 +28,8 @@
       </div>
       {% endif %}
     </div>
-    {% if part == 2 or part == 3 %}<img src="{{ ('images/' ~ ['linux','hardware','architecture'][part-1] ~ '.webp') | url }}" alt="" width="220" height="220">{% endif %}
   </div>
-  {% if part == 1 %}
+  {% if part in [1,2,3] %}
     {% import "linux.html" as linux with context %}
     {% set story = intro[1] | split('<div data-first-figure></div>') %}
     <article class="first-read" aria-labelledby="first-read">
@@ -33,13 +37,17 @@
         <div class="first-tag">先读这一页 <span>约 3 分钟</span></div>
         {{ story[0] | safe }}
       </div>
-      {{ learn.figure() }}
-      <div class="first-rest">{{ story[1] | replace('<div data-first-recall></div>',learn.recall()) | safe }}</div>
+      {% if part == 1 %}{{ learn.figure() }}{% elif part == 2 %}{{ basics.hardware() }}{% else %}{{ basics.publication() }}{% endif %}
+      {% set recall = learn.recall() if part == 1 else basics.recall() %}
+      <div class="first-rest">{{ story[1] | replace('<div data-first-recall></div>',recall) | safe }}</div>
     </article>
+    {% if part == 1 %}
     {{ learn.questions(group) }}
     {% include "stack.html" %}
     {{ linux.experiments(group) }}
-  {% elif part == 4 %}
+    {% else %}{{ basics.questions(group) }}{% endif %}
+  {% endif %}
+  {% if part == 4 %}
     <a class="linux-jump" href="{{ 'linux/' | url }}#experiments">{{ ui.icon("workflow") }}Linux 存储栈另有 9 个分层实验和独立 Notebook {{ ui.icon("arrow-right") }}</a>
   {% elif part == 3 %}
     <nav class="plate-index" aria-labelledby="maps">
@@ -70,7 +78,7 @@
   </div>
   {% endif %}
   {% for chapter in nav.items[1:5] %}
-    {% if not part or (part == loop.index and part != 1) %}
+    {% if not part or (part == loop.index and part == 4) %}
     <section class="cat-group" data-group>
       <div class="section-title">
         {% if not part %}<h2><a href="{{ ui.link(chapter) }}">{{ chapter.children[0].meta.title }}{{ ui.icon("arrow-up-right") }}</a></h2>{% else %}<h2>{{ "章节目录" if part < 4 else "实验目录" }}</h2>{% endif %}

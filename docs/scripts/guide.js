@@ -176,7 +176,8 @@
       !(heading instanceof HTMLDetailsElement && !heading.open);
     const progress = $('.read-progress');
     const topLink = $('.float-top');
-    const interactive = $$('.prose .diagram, .prose .model, .prose .io-widget, .prose .io-download');
+    const interactive = $$('.prose .diagram, .prose .model, .prose .io-widget, .prose .io-download,' +
+      ' .prose .scene-links, .prose .lesson-tools, .prose .lesson-more>summary, .pager');
     let current = -2;
     let requested = false;
     const update = () => {
@@ -351,6 +352,7 @@
       const aliases = file ? file + ' 动手验证 ' + terms : terms ||
         (mode === 'write' ? '写入流程 写流程 写路径' : mode ? '读取流程 读流程 读路径' : '流程图 时序图');
       entries.push({title,text,trail,location:link,level:3,lab:!!file,
+        topics:link.startsWith('linux/#') ? normalize(aliases).split(' ').filter(word => word !== 'linux存储栈') : [],
         view:mode ? (mode === 'write' ? 'write' : 'read') : link === 'linux/#architecture' ? 'map' : undefined,
         t:normalize(title),p:normalize(trail),body:normalize(text + ' ' + aliases)});
     }
@@ -390,7 +392,8 @@
   async function render() {
     const turn = ++generation;
     const term = normalize(query.value).replace(/\braid(?=\d)/g, 'raid ')
-      .replace(/([a-z\d])(架构图|结构图|读写流程|读(?:取)?流程|写(?:入)?流程|时序图|读路径|写路径)/g, '$1 $2')
+      .replace(/([a-z\d])\s*(读|读取|写|写入)动画$/, '$1 $2流程')
+      .replace(/([a-z\d])(架构图|结构图|读写流程|读(?:取)?流程|写(?:入)?流程|时序图|读路径|写路径|动画)/g, '$1 $2')
       .replace(/(\S)(实验|动手验证)$/, '$1 $2');
     const view = /架构图|结构图|读写流程/.test(term) ? 'map' :
       /读(?:取)?流程|读路径/.test(term) ? 'read' :
@@ -412,7 +415,7 @@
       const intro = level === 1 && p.includes(term);
       let score = (t === term ? 250 : t.includes(term) ? 70 : 0) + (level === 1 ? 12 : 0);
       if (intro) score += 74;
-      if (entry.topics?.includes(term)) score += 320;
+      if (entry.topics?.includes(term.replaceAll(' ', ''))) score += 320;
       if (view && entry.view === view) score += 135;
       if (entry.lab && /实验|动手验证|\.py$/.test(term)) score += 95;
       if (body.includes(term)) score += words.length > 1 ? 64 : 5;
